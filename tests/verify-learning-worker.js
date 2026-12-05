@@ -13,7 +13,7 @@ async function main() {
   const context = vm.createContext({ crypto: globalThis.crypto, TextEncoder,
     postMessage: message => messages.push(structuredClone(message)) });
   context.self = context;
-  context.importScripts = (...files) => files.forEach(file => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context));
+  context.importScripts = (...files) => files.forEach(file => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file.split('?')[0]), 'utf8'), context));
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'lotto-learning-worker.js'), 'utf8'), context);
   const request = { type: 'run', operation: 'prepare', runId: 'r1', generation: 4,
     protocolVersion: core.PROTOCOL_VERSION, coreVersion: core.CORE_VERSION, expectedRevision: 2,

@@ -12,7 +12,19 @@
 
   const PROTOCOL_VERSION = 'learning-experiment-v1';
   const LEGACY_COMPLETION_VERSION = 'frequency-fill-v1';
-  const CORE_VERSION = `${LottoStrategyCore.ALGORITHM_VERSION}:${LottoStrategyCore.CONSTRAINT_VERSION}:legacy-${LEGACY_COMPLETION_VERSION}`;
+  const LEGACY_CORE_VERSION = `${LottoStrategyCore.ALGORITHM_VERSION}:${LottoStrategyCore.CONSTRAINT_VERSION}:legacy-${LEGACY_COMPLETION_VERSION}`;
+  const BALANCED_FORM_VERSION = 'balanced-coverage-v1';
+  const CORE_VERSION = `${LEGACY_CORE_VERSION}:learner-${BALANCED_FORM_VERSION}`;
+  const SUPPORTED_CORE_VERSIONS = Object.freeze([LEGACY_CORE_VERSION, CORE_VERSION]);
+  // Frozen without draw outcomes in the 2026-12-05 research (seed 20261205).
+  // Positions are frequency ranks, not lottery numbers. Never tune this from live results.
+  const BALANCED_TEMPLATE = Object.freeze([
+    [1, 2, 3, 4, 11, 27], [5, 6, 7, 9, 13, 16], [8, 10, 12, 18, 20, 24],
+    [14, 15, 19, 21, 29, 34], [17, 22, 23, 33, 35, 37], [26, 28, 30, 32, 36, 37],
+    [1, 3, 5, 23, 25, 31], [2, 4, 6, 7, 14, 24], [8, 9, 10, 13, 32, 34],
+    [11, 12, 20, 21, 28, 36], [18, 22, 26, 27, 29, 33], [15, 16, 17, 24, 25, 30],
+    [2, 6, 11, 19, 31, 35], [1, 3, 7, 8, 19, 26],
+  ].map(row => Object.freeze(row)));
   const RANDOM_ALGORITHM_VERSION = 'fnv1a32-xorshift32-rejection-fisher-yates-v1';
   const HISTORICAL_SEED = 'learning-history-v1';
   const POLICY_INTERVAL = 20;
@@ -317,10 +329,10 @@
   function buildArms(inputRows, cutoff, window, seedHex, mode) {
     if (mode !== 'live' && mode !== 'historical') throw codedError('INVALID_MODE');
     if (typeof seedHex !== 'string') throw codedError('INVALID_SEED');
-    const rows = validateHistory(inputRows).rows;
-    const eligibleRows = rowsThroughCutoff(rows, cutoff);
+    const { rows } = cutoffHistory(inputRows, decimalInteger(cutoff));
+    const eligibleRows = rows;
     if (eligibleRows.length < 500) throw codedError('INSUFFICIENT_HISTORY');
-    const learner = generatePolicyForm(rows, cutoff, normalizeWindow(window));
+    const learner = generateBalancedPolicyForm(rows, cutoff, normalizeWindow(window));
     const legacyTrainingRows = eligibleRows.slice(-500);
     const legacyBaseline = generatedForms(legacyTrainingRows.slice().reverse());
     const legacy = completeLegacyLines(legacyBaseline && legacyBaseline.main, legacyTrainingRows);
@@ -329,6 +341,31 @@
       `${PROTOCOL_VERSION}|${mode}|${seedHex}|${cutoffNumber + 1}|random`,
     );
     return { learner, legacy, random };
+  }
+
+  // Only newly generated learner arms use this template. Window-policy scoring
+  // deliberately stays on generatePolicyForm/form2, matching the tested variant.
+  function generateBalancedPolicyForm(inputRows, cutoff, window) {
+    const windowSize = normalizeWindow(window);
+    const { rows } = cutoffHistory(inputRows, decimalInteger(cutoff));
+    if (rows.length < windowSize) throw codedError('INSUFFICIENT_HISTORY');
+    const frequencies = Array(38).fill(0);
+    const strongFrequencies = Array(8).fill(0);
+    rows.slice(-windowSize).forEach(draw => {
+      draw.numbers.forEach(number => { frequencies[number] += 1; });
+      strongFrequencies[draw.strong] += 1;
+    });
+    const ranked = Array.from({ length: 37 }, (_, index) => index + 1)
+      .sort((a, b) => frequencies[b] - frequencies[a] || a - b);
+    const strongRotation = LottoStrategyCore.buildBalancedStrongRotation(
+      Array.from({ length: 7 }, (_, index) => ({ number: index + 1, count: strongFrequencies[index + 1] })),
+    );
+    return normalizeGeneratedLines(BALANCED_TEMPLATE.map((positions, index) => ({
+      comboNum: index + 1,
+      strategy: 'פיזור מאוזן • שכיחות עבר',
+      numbers: positions.map(position => ranked[position - 1]),
+      strong: strongRotation[index],
+    })));
   }
 
   function scoreArm(lines, draw) {
@@ -497,6 +534,9 @@
   return {
     PROTOCOL_VERSION,
     LEGACY_COMPLETION_VERSION,
+    LEGACY_CORE_VERSION,
+    BALANCED_FORM_VERSION,
+    SUPPORTED_CORE_VERSIONS,
     CORE_VERSION,
     RANDOM_ALGORITHM_VERSION,
     HISTORICAL_SEED,
@@ -506,6 +546,7 @@
     hashHistory,
     generateRandomForm,
     generatePolicyForm,
+    generateBalancedPolicyForm,
     buildArms,
     scoreArm,
     selectWindow,

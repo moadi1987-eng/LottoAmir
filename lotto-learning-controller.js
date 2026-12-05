@@ -28,7 +28,7 @@
     rows.forEach(row => { Object.freeze(row.numbers); Object.freeze(row); });
     return { rows: Object.freeze(rows), modern: valid.rows, excludedHistoricalCount: valid.excludedHistoricalCount };
   }
-  function create({ store, workerFactory = () => new runtime.Worker('lotto-learning-worker.js'),
+  function create({ store, workerFactory = () => new runtime.Worker('lotto-learning-worker.js?v=20261205-balanced1'),
     now = () => new Date().toISOString(), makeSeed = seed, prizeAdapter = async () => [], onState = () => {} }) {
     let closed = false; let generation = 0; let runId = 0; let ownedWorker = null; let aborter = null;
     let source = null; let stored = null; let pendingWorkerReject = null;

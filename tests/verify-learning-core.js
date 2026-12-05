@@ -49,7 +49,7 @@ async function main() {
   assert.equal(core.LEGACY_COMPLETION_VERSION, 'frequency-fill-v1');
   assert.equal(
     core.CORE_VERSION,
-    `${strategy.ALGORITHM_VERSION}:${strategy.CONSTRAINT_VERSION}:legacy-frequency-fill-v1`,
+    `${strategy.ALGORITHM_VERSION}:${strategy.CONSTRAINT_VERSION}:legacy-frequency-fill-v1:learner-balanced-coverage-v1`,
   );
   assert.equal(core.parseLearningDate('2026-02-28'), '2026-02-28');
   assert.equal(core.parseLearningDate('28/02/2026'), '2026-02-28');
@@ -237,7 +237,9 @@ async function main() {
       main: makeLines(),
     });
     expectCode(() => core.generatePolicyForm(history, cutoff, 100), 'GENERATION_FAILED');
-    expectCode(() => core.buildArms(history, cutoff, 100, 'abc123', 'live'), 'GENERATION_FAILED');
+    // New learner mapping does not consume form2; invalid policy candidates
+    // remain rejected by generatePolicyForm but cannot contaminate new tickets.
+    assert.equal(core.buildArms(history, cutoff, 100, 'abc123', 'live').learner.length, 14);
 
     strategy.generateBaselineForms = rows => ({
       form2: makeLines(),

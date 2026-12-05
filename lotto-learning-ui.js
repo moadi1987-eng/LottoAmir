@@ -266,6 +266,13 @@
       Object.entries(armNames).forEach(([arm, label]) => {
         const target = arm === 'learner' ? node('section') : node('details');
         if (!simple || arm !== 'learner') target.append(node(arm === 'learner' ? 'h4' : 'summary', label));
+        if (arm === 'learner') {
+          const balanced = snapshot.coreVersion === runtime.LottoLearningCore.CORE_VERSION;
+          target.append(node('p', balanced
+            ? 'פיזור מאוזן • כיסוי 37 מספרים • עד 3 הופעות למספר • עד 2 מספרים משותפים בין שורות'
+            : 'שיטה קודמת • הטופס השמור נשאר ללא שינוי; הפיזור המאוזן יחול על טפסים חדשים בלבד',
+          { 'data-learning-method': balanced ? 'balanced' : 'legacy' }));
+        }
         const distinct = new Set(snapshot.arms[arm].map(line => line.numbers.slice().sort((a, b) => a - b).join(','))).size;
         const distinctLabel = node('p', `${label} — שישיות שונות: ${distinct} מתוך ${snapshot.arms[arm].length}`, { 'data-learning-distinct': arm });
         (simple && arm === 'learner' ? comparisons : target).append(distinctLabel);
@@ -349,6 +356,9 @@
         card.append(total, node('p', 'חישוב לטופס וירטואלי בלוטו רגיל — אינו אישור תשלום.'));
         if (latest.kind !== 'eligible') card.append(node('p', kindNames[latest.kind], { class: 'learning-draw-status' }));
         armTables(card, snapshot, latest, prize, false, true, state.experiment, state.decisions); live.append(card);
+      }
+      if (new Set(state.snapshots.map(snapshot => snapshot.coreVersion)).size > 1) {
+        advancedReport.append(node('p', 'היסטוריית המעקב כוללת שתי שיטות. טופס ממתין אינו נכלל באחוז ההצלחה; נספרות רק תוצאות כשירות של טפסים שנבדקו. הסיכום אינו מדד נפרד לפיזור המאוזן.', { 'data-learning-mixed-methods': '' }));
       }
       summary(advancedReport, report);
       live.append(node('h3', 'היסטוריית הטפסים'));

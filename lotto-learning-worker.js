@@ -1,6 +1,6 @@
 'use strict';
 
-importScripts('lotto-strategy-core.js', 'lotto-learning-core.js');
+importScripts('lotto-strategy-core.js', 'lotto-learning-core.js?v=20261205-balanced1');
 
 self.onmessage = async function handleLearningMessage(event) {
   const request = event.data || {};

@@ -96,7 +96,9 @@
     const exp = state.experiment;
     fields(exp, ['id', 'protocolVersion', 'coreVersion', 'seedHex', 'originAnchor', 'lastProcessedDraw', 'status', 'sourceDigest', 'sourceCutoff']);
     requireValue(exp.protocolVersion === core.PROTOCOL_VERSION, 'UNKNOWN_PROTOCOL');
-    requireValue(exp.coreVersion === core.CORE_VERSION, 'UNKNOWN_CORE');
+    // The experiment records its creation version; append-only snapshots may
+    // come from a newer explicitly supported generator. Never rewrite either.
+    requireValue(core.SUPPORTED_CORE_VERSIONS.includes(exp.coreVersion), 'UNKNOWN_CORE');
     requireValue(text(exp.id) && /^[a-f0-9]{32}$/.test(exp.seedHex) && integer(exp.originAnchor, 1)
       && integer(exp.lastProcessedDraw, exp.originAnchor) && integer(exp.sourceCutoff, exp.originAnchor)
       && exp.sourceCutoff <= exp.lastProcessedDraw && digest(exp.sourceDigest)
@@ -117,7 +119,7 @@
     for (const snap of state.snapshots) {
       fields(snap, ['experimentId', 'target', 'anchor', 'createdAt', 'protocolVersion', 'coreVersion', 'seedHex', 'window', 'source', 'arms']);
       requireValue(snap.protocolVersion === core.PROTOCOL_VERSION, 'UNKNOWN_PROTOCOL');
-      requireValue(snap.coreVersion === core.CORE_VERSION, 'UNKNOWN_CORE');
+      requireValue(core.SUPPORTED_CORE_VERSIONS.includes(snap.coreVersion), 'UNKNOWN_CORE');
       requireValue(snap.experimentId === exp.id && snap.seedHex === exp.seedHex && integer(snap.anchor, exp.originAnchor)
         && snap.target === snap.anchor + 1 && snap.anchor <= exp.lastProcessedDraw && timestamp(snap.createdAt));
       const decision = state.decisions.filter(item => item.cutoff <= snap.anchor).at(-1);

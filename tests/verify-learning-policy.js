@@ -86,8 +86,8 @@ async function main() {
   const afterSwitch = await core.prepareAtCutoff(rows, { ...options, decisions: storedSwitch, cutoff: 3719 });
   assert.equal(beforeSwitch.window, 100); // target 3719, twentieth live target
   assert.equal(afterSwitch.window, 500); // target 3720, twenty-first live target
-  assert.deepStrictEqual(beforeSwitch.arms.learner, core.generatePolicyForm(rows, 3718, 100));
-  assert.deepStrictEqual(afterSwitch.arms.learner, core.generatePolicyForm(rows, 3719, 500));
+  assert.deepStrictEqual(beforeSwitch.arms.learner, core.generateBalancedPolicyForm(rows, 3718, 100));
+  assert.deepStrictEqual(afterSwitch.arms.learner, core.generateBalancedPolicyForm(rows, 3719, 500));
 
   const progress = [];
   console.time('Learning policy cutoff invariants');
