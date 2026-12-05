@@ -444,7 +444,6 @@
             .mark.final { border-left: var(--mark-width) solid black; }
         }
     </style>
-    <link rel="stylesheet" href="form-print.css">
 </head>
 <body>
 
@@ -506,7 +505,7 @@
                 🎲 מלא אוטומטי
             </button>
             <div class="grid-2" style="margin-top:8px;">
-                <button class="btn-primary" onclick="printFilledForm()">🖨️ הדפס</button>
+                <button class="btn-primary" onclick="printFilledForm()">🖨️ PDF להדפסה</button>
                 <button class="btn-secondary" onclick="resetAll()">🔄 איפוס</button>
             </div>
         </div>
@@ -674,6 +673,7 @@
         </div>
     </div>
 
+    <script defer src="vendor/pdf-lib/pdf-lib.min.js"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <script>
         // ========== קונפיגורציה ==========
@@ -1352,59 +1352,54 @@
         window.addEventListener('beforeprint', () => draw(false));
         window.addEventListener('afterprint', () => draw());
 
-        function makePrintSheet(doc, showImage) {
-            const form = document.getElementById('lottoForm');
-            const page = document.getElementById('pageBase');
-            const sheet = doc.createElement('div');
-            sheet.id = 'printSheet';
-            sheet.style.width = page.style.width;
-            sheet.style.height = page.style.height;
-            const place = element => {
-                Object.assign(element.style, { left: form.style.marginLeft, top: form.style.marginTop,
-                    width: form.style.width, height: form.style.height });
-                sheet.append(element);
-            };
-            if (showImage) {
-                const image = doc.createElement('img');
-                image.src = document.getElementById('formImage').src;
-                place(image);
-            }
-            const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            place(svg);
-            const marks = document.createElement('div');
-            draw(false, marks);
-            for (const mark of marks.children) {
-                const ellipse = doc.createElementNS(svg.namespaceURI, 'ellipse');
-                ellipse.setAttribute('cx', mark.style.left);
-                ellipse.setAttribute('cy', mark.style.top);
-                ellipse.setAttribute('rx', parseFloat(mark.style.width) / 2);
-                ellipse.setAttribute('ry', parseFloat(mark.style.height) / 2);
-                svg.append(ellipse);
-            }
-            return sheet;
-        }
-
         async function printFilledForm() {
             const image = document.getElementById('formImage');
             const showImage = !image.parentElement.classList.contains('no-bg');
-            if (!showImage && !state.tickets.some((ticket, i) => state.tables[i] && ticket?.nums?.length)) {
+            const marks = document.createElement('div');
+            draw(false, marks);
+            if (!showImage && !marks.childElementCount) {
                 alert('כדי להדפיס יש למלא טבלה או להציג את תמונת הטופס.');
                 return;
             }
-            const host = window.frameElement?.id === 'formIframe' ? window.parent : window;
-            const doc = host.document;
-            doc.getElementById('printSheet')?.remove();
-            const sheet = makePrintSheet(doc, showImage);
-            doc.body.append(sheet);
             try {
-                if (showImage) await sheet.querySelector('img').decode();
-                if (!sheet.isConnected) return;
-                host.addEventListener('afterprint', () => sheet.remove(), { once: true });
-                host.focus();
-                host.print();
-            } catch {
-                sheet.remove();
-                alert('לא ניתן להכין את הטופס להדפסה. נסו שוב.');
+                const pxToPt = 72 / 96;
+                const style = getComputedStyle(image.parentElement);
+                const pt = value => parseFloat(value) * pxToPt;
+                const left = pt(style.marginLeft), top = pt(style.marginTop);
+                const width = pt(style.width), height = pt(style.height);
+                const paper = document.getElementById('pageBase').style;
+                const paperSize = [paper.width, paper.height].map(mm => parseFloat(mm) * 72 / 25.4);
+                const filename = 'LottoAmir-' + state.maxTables + '.pdf';
+                const pdf = await PDFLib.PDFDocument.create();
+                const page = pdf.addPage(paperSize);
+                if (showImage) {
+                    await image.decode();
+                    const canvas = document.createElement('canvas');
+                    canvas.width = image.naturalWidth;
+                    canvas.height = image.naturalHeight;
+                    canvas.getContext('2d').drawImage(image, 0, 0);
+                    const template = await pdf.embedPng(canvas.toDataURL('image/png'));
+                    page.drawImage(template, { x: left, y: page.getHeight() - top - height, width, height });
+                }
+                for (const mark of marks.children) {
+                    page.drawEllipse({
+                        x: left + pt(mark.style.left), y: page.getHeight() - top - pt(mark.style.top),
+                        xScale: pt(mark.style.width) / 2, yScale: pt(mark.style.height) / 2,
+                        color: PDFLib.grayscale(0)
+                    });
+                }
+                const url = URL.createObjectURL(new Blob([await pdf.save()], { type: 'application/pdf' }));
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = filename;
+                document.body.append(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 60000);
+                showStatus('קובץ PDF הוכן להדפסה בגודל בפועל (100%)', 'success');
+            } catch (error) {
+                console.error('Ticket PDF generation failed', error);
+                alert('הכנת קובץ ההדפסה נכשלה. נסו שוב.');
             }
         }
 

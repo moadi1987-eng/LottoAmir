@@ -415,7 +415,6 @@
             }
         }
     </style>
-    <link rel="stylesheet" href="form-print.css">
 </head>
 <body>
     <!-- Main Header -->
@@ -426,7 +425,7 @@
             <button class="nav-btn primary active" id="navFormBtn" onclick="setActiveSection('form')" aria-pressed="true">📝 טפסים</button>
             <button class="nav-btn" id="navAnalyzerBtn" onclick="setActiveSection('analyzer')" aria-pressed="false">📊 ניתוח</button>
             <button class="nav-btn" id="navBacktestBtn" onclick="openBacktestView()" aria-pressed="false">📈 Backtest</button>
-            <button class="nav-btn print-nav" id="navPrintBtn" onclick="printForm()">🖨️ הדפסה</button>
+            <button class="nav-btn print-nav" id="navPrintBtn" onclick="printForm()">🖨️ PDF להדפסה</button>
         </div>
     </div>
 
@@ -459,7 +458,7 @@
         <div id="formSection" class="section-container is-active">
             <div class="section-title">📝 מילוי טפסים אוטומטי</div>
             <iframe
-                src="Lottery_V41_Final.html?print=2"
+                src="Lottery_V41_Final.html?print=pdf1"
                 class="app-frame form-frame"
                 style="width: 100%; height: 1200px; border: none; border-radius: 10px; background: white;"
                 id="formIframe"
