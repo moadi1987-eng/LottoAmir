@@ -636,14 +636,37 @@
             }
         }
 
-        window.addEventListener('beforeprint', () => {
+        function prepareNativePrintSheet() {
             document.getElementById('nativePrintSheet')?.remove();
             if (activeShellSection !== 'form') return;
             const editor = document.getElementById('formIframe').contentWindow;
             if (editor?.snapshotForNativePrint) {
                 document.body.append(editor.snapshotForNativePrint(document));
             }
-        });
+        }
+        window.addEventListener('beforeprint', prepareNativePrintSheet);
+        window.addEventListener('afterprint', () => document.getElementById('nativePrintSheet')?.remove());
+
+        // Chromium can choose the embedded document for its keyboard print command.
+        // Always print the top-level A4 sheet, even when focus is inside the editor.
+        function handleFormPrintShortcut(event) {
+            if (activeShellSection !== 'form' || event.defaultPrevented || event.altKey || event.shiftKey ||
+                !(event.ctrlKey || event.metaKey) || !(event.code === 'KeyP' || event.key.toLowerCase() === 'p')) return;
+            if (!document.getElementById('formIframe').contentWindow?.snapshotForNativePrint) return;
+            event.preventDefault();
+            if (!event.repeat) setTimeout(() => window.print(), 0);
+        }
+        if (window.chrome) {
+            window.addEventListener('keydown', handleFormPrintShortcut);
+            const editorFrame = document.getElementById('formIframe');
+            const bindEditorPrintShortcut = () => {
+                try {
+                    editorFrame.contentDocument?.addEventListener('keydown', handleFormPrintShortcut);
+                } catch { /* Standalone cross-origin embeds keep native printing. */ }
+            };
+            editorFrame.addEventListener('load', bindEditorPrintShortcut);
+            bindEditorPrintShortcut();
+        }
         
         // Show/hide scroll button
         window.addEventListener('scroll', () => {
