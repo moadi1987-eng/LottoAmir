@@ -1387,6 +1387,54 @@
             return sheet;
         }
 
+        function openTicketPrintPreview() {
+            const preview = window.open('', '_blank');
+            if (!preview) {
+                alert('כדי לפתוח תצוגת הדפסה יש לאפשר חלון חדש לאתר, או להשתמש בכפתור PDF להדפסה.');
+                return;
+            }
+            const doc = preview.document;
+            doc.title = 'LottoAmir - ' + state.maxTables;
+            const sheet = snapshotForNativePrint(doc);
+            const css = doc.createElement('style');
+            css.textContent = '@page { margin:0; size:' + sheet.style.width + ' ' + sheet.style.height + '; }' +
+                'html,body{margin:0;padding:0;background:white} #nativePrintSheet{position:relative;overflow:hidden}' +
+                '@media print{button{display:none}}';
+            doc.head.append(css);
+            const button = doc.createElement('button');
+            button.textContent = 'הדפסה';
+            button.onclick = () => preview.print();
+            doc.body.append(button, sheet);
+            const image = sheet.querySelector('img');
+            const source = document.getElementById('formImage');
+            Promise.resolve(image && source.decode()).then(() => {
+                if (preview.closed) return;
+                if (image) {
+                    const bitmap = doc.createElement('canvas');
+                    bitmap.width = source.naturalWidth;
+                    bitmap.height = source.naturalHeight;
+                    bitmap.style.cssText = image.style.cssText;
+                    bitmap.getContext('2d').drawImage(source, 0, 0);
+                    image.replaceWith(bitmap);
+                }
+                preview.setTimeout(() => {
+                    if (!preview.closed) preview.print();
+                }, 0);
+            }).catch(() => {
+                if (!preview.closed) {
+                    preview.close();
+                    alert('תמונת הטופס לא נטענה. נסו שוב או השתמשו בכפתור PDF להדפסה.');
+                }
+            });
+        }
+
+        window.addEventListener('keydown', event => {
+            if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === 'KeyP') {
+                event.preventDefault();
+                if (!event.repeat) openTicketPrintPreview();
+            }
+        });
+
         async function printFilledForm() {
             const image = document.getElementById('formImage');
             const showImage = !image.parentElement.classList.contains('no-bg');

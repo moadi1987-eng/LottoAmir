@@ -63,6 +63,33 @@ async function verify() {
                 const nativePdf = path.join(temp, type + '-native.pdf');
                 await page.pdf({ path: nativePdf, format: 'A4', printBackground: false });
                 verifyPixels(nativePdf, 'native');
+                if (template) await page.locator('#navPrintBtn').focus();
+                else await frame.locator('#btnDebug').focus();
+                const opened = page.waitForEvent('popup');
+                // The real dialog is modal. Capture its invocation so this test can
+                // rasterize the exact document from the shortcut without starting two jobs.
+                await frame.evaluate(() => {
+                    const open = window.open;
+                    window.open = (...args) => {
+                        window.open = open;
+                        const child = open.apply(window, args);
+                        child.print = () => { child.document.documentElement.dataset.printRequested = 'yes'; };
+                        return child;
+                    };
+                });
+                await page.keyboard.press('Control+p');
+                const preview = await opened;
+                await preview.locator('#nativePrintSheet svg').waitFor();
+                await preview.waitForFunction(() => document.documentElement.dataset.printRequested === 'yes', null, { polling: 50, timeout: 4000 }).catch(async error => {
+                    throw new Error(type + '/' + template + ': ' + await preview.evaluate(() => JSON.stringify({
+                        image: document.images[0]?.currentSrc, loaded: document.images[0]?.complete, print: String(window.print)
+                    })), { cause: error });
+                });
+                assert.equal(await preview.locator('ellipse').count(), points.length);
+                const shortcutPdf = path.join(temp, type + '-shortcut.pdf');
+                await preview.pdf({ path: shortcutPdf, preferCSSPageSize: true, printBackground: false });
+                verifyPixels(shortcutPdf, 'shortcut');
+                await preview.close();
 
                 function verifyPixels(pdf, mode) {
                     const prefix = path.join(temp, type + mode + String(template));
