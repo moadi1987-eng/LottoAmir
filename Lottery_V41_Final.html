@@ -433,7 +433,7 @@
         .ticket-edit { font-size: 10px; color: #999; margin-right: 5px; }
 
         @media print {
-            @page { margin: 0; }
+            @page { size: A4 portrait; margin: 0; }
             body, html { display: block; margin: 0; padding: 0; width: 100%; height: auto; overflow: visible; background: white; }
             .sidebar, .manual-picker-overlay { display: none !important; }
             .preview-wrapper { display: block; padding: 0; margin: 0; overflow: visible; background: transparent; border-radius: 0; }
@@ -1357,16 +1357,17 @@
         function snapshotForNativePrint(doc) {
             const sheet = doc.createElement('div');
             sheet.id = 'nativePrintSheet';
-            const page = document.getElementById('pageBase');
-            Object.assign(sheet.style, { width: page.style.width, height: page.style.height });
             const source = document.getElementById('lottoForm');
             const layer = doc.createElement('div');
             Object.assign(layer.style, { position: 'absolute', left: source.style.marginLeft,
                 top: source.style.marginTop, width: source.style.width, height: source.style.height });
             sheet.append(layer);
             if (!source.classList.contains('no-bg')) {
-                const image = doc.createElement('img');
-                image.src = document.getElementById('formImage').src;
+                const template = document.getElementById('formImage');
+                const image = doc.createElement('canvas');
+                image.width = template.naturalWidth;
+                image.height = template.naturalHeight;
+                if (image.width && image.height) image.getContext('2d').drawImage(template, 0, 0);
                 Object.assign(image.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' });
                 layer.append(image);
             }
@@ -1386,54 +1387,6 @@
             layer.append(svg);
             return sheet;
         }
-
-        function openTicketPrintPreview() {
-            const preview = window.open('', '_blank');
-            if (!preview) {
-                alert('כדי לפתוח תצוגת הדפסה יש לאפשר חלון חדש לאתר, או להשתמש בכפתור PDF להדפסה.');
-                return;
-            }
-            const doc = preview.document;
-            doc.title = 'LottoAmir - ' + state.maxTables;
-            const sheet = snapshotForNativePrint(doc);
-            const css = doc.createElement('style');
-            css.textContent = '@page { margin:0; size:' + sheet.style.width + ' ' + sheet.style.height + '; }' +
-                'html,body{margin:0;padding:0;background:white} #nativePrintSheet{position:relative;overflow:hidden}' +
-                '@media print{button{display:none}}';
-            doc.head.append(css);
-            const button = doc.createElement('button');
-            button.textContent = 'הדפסה';
-            button.onclick = () => preview.print();
-            doc.body.append(button, sheet);
-            const image = sheet.querySelector('img');
-            const source = document.getElementById('formImage');
-            Promise.resolve(image && source.decode()).then(() => {
-                if (preview.closed) return;
-                if (image) {
-                    const bitmap = doc.createElement('canvas');
-                    bitmap.width = source.naturalWidth;
-                    bitmap.height = source.naturalHeight;
-                    bitmap.style.cssText = image.style.cssText;
-                    bitmap.getContext('2d').drawImage(source, 0, 0);
-                    image.replaceWith(bitmap);
-                }
-                preview.setTimeout(() => {
-                    if (!preview.closed) preview.print();
-                }, 0);
-            }).catch(() => {
-                if (!preview.closed) {
-                    preview.close();
-                    alert('תמונת הטופס לא נטענה. נסו שוב או השתמשו בכפתור PDF להדפסה.');
-                }
-            });
-        }
-
-        window.addEventListener('keydown', event => {
-            if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === 'KeyP') {
-                event.preventDefault();
-                if (!event.repeat) openTicketPrintPreview();
-            }
-        });
 
         async function printFilledForm() {
             const image = document.getElementById('formImage');
