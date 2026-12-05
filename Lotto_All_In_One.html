@@ -415,6 +415,18 @@
             }
         }
     </style>
+    <style>
+        #nativePrintSheet { display: none; }
+        @media print {
+            @page { margin: 0; }
+            html:has(#nativePrintSheet), body:has(> #nativePrintSheet) {
+                display: block !important; position: static; height: auto !important; min-height: 0;
+                margin: 0; padding: 0; overflow: visible; background: white;
+            }
+            body:has(> #nativePrintSheet) > :not(#nativePrintSheet) { display: none !important; }
+            #nativePrintSheet { display: block; position: relative; direction: ltr; margin: 0 auto 0 0; }
+        }
+    </style>
 </head>
 <body>
     <!-- Main Header -->
@@ -458,7 +470,7 @@
         <div id="formSection" class="section-container is-active">
             <div class="section-title">📝 מילוי טפסים אוטומטי</div>
             <iframe
-                src="Lottery_V41_Final.html?print=pdf1"
+                src="Lottery_V41_Final.html?print=native2"
                 class="app-frame form-frame"
                 style="width: 100%; height: 1200px; border: none; border-radius: 10px; background: white;"
                 id="formIframe"
@@ -623,6 +635,15 @@
                 alert('❌ שגיאה בפתיחת הטופס להדפסה');
             }
         }
+
+        window.addEventListener('beforeprint', () => {
+            document.getElementById('nativePrintSheet')?.remove();
+            if (activeShellSection !== 'form') return;
+            const editor = document.getElementById('formIframe').contentWindow;
+            if (editor?.snapshotForNativePrint) {
+                document.body.append(editor.snapshotForNativePrint(document));
+            }
+        });
         
         // Show/hide scroll button
         window.addEventListener('scroll', () => {

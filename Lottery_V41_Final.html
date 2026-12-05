@@ -769,7 +769,6 @@
 
         // ========== אתחול ==========
         function init() {
-            loadCalibration();
             loadSavedImages();
             setFormType('long');
             buildPickerGrids();
@@ -887,10 +886,10 @@
                     y += step;
                     break;
                 case 'left':
-                    x += step; // הפוך - שמאלה = הוסף
+                    x -= step;
                     break;
                 case 'right':
-                    x -= step; // הפוך - ימינה = הפחת
+                    x += step;
                     break;
             }
             
@@ -997,6 +996,7 @@
             updateFormPosition();
             updateFormSize();
             renderTableSelectors();
+            loadCalibration();
             draw();
         }
 
@@ -1351,6 +1351,41 @@
 
         window.addEventListener('beforeprint', () => draw(false));
         window.addEventListener('afterprint', () => draw());
+
+        // The browser prints the shell for Ctrl+P. Snapshot physical sheet coordinates
+        // synchronously; the embedded editor can already be hidden during print layout.
+        function snapshotForNativePrint(doc) {
+            const sheet = doc.createElement('div');
+            sheet.id = 'nativePrintSheet';
+            const page = document.getElementById('pageBase');
+            Object.assign(sheet.style, { width: page.style.width, height: page.style.height });
+            const source = document.getElementById('lottoForm');
+            const layer = doc.createElement('div');
+            Object.assign(layer.style, { position: 'absolute', left: source.style.marginLeft,
+                top: source.style.marginTop, width: source.style.width, height: source.style.height });
+            sheet.append(layer);
+            if (!source.classList.contains('no-bg')) {
+                const image = doc.createElement('img');
+                image.src = document.getElementById('formImage').src;
+                Object.assign(image.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' });
+                layer.append(image);
+            }
+            const ns = 'http://www.w3.org/2000/svg';
+            const svg = doc.createElementNS(ns, 'svg');
+            Object.assign(svg.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', overflow: 'visible' });
+            const marks = document.createElement('div');
+            draw(false, marks);
+            for (const mark of marks.children) {
+                const dot = doc.createElementNS(ns, 'ellipse');
+                dot.setAttribute('cx', mark.style.left);
+                dot.setAttribute('cy', mark.style.top);
+                dot.setAttribute('rx', parseFloat(mark.style.width) / 2);
+                dot.setAttribute('ry', parseFloat(mark.style.height) / 2);
+                svg.append(dot);
+            }
+            layer.append(svg);
+            return sheet;
+        }
 
         async function printFilledForm() {
             const image = document.getElementById('formImage');
@@ -1778,16 +1813,18 @@
             });
             calib.formType = state.formType;
             
-            localStorage.setItem(STORAGE_KEYS.calibration, JSON.stringify(calib));
+            localStorage.setItem(STORAGE_KEYS.calibration + ':' + state.formType, JSON.stringify(calib));
             showStatus('✓ הגדרות נשמרו!');
         }
 
         function loadCalibration() {
-            const saved = localStorage.getItem(STORAGE_KEYS.calibration);
+            const saved = localStorage.getItem(STORAGE_KEYS.calibration + ':' + state.formType)
+                || localStorage.getItem(STORAGE_KEYS.calibration);
             if (!saved) return;
             
             try {
                 const calib = JSON.parse(saved);
+                if ((calib.formType || 'long') !== state.formType) return;
                 Object.keys(calib).forEach(key => {
                     const el = document.getElementById(key);
                     if (el) el.value = calib[key];
@@ -1796,6 +1833,7 @@
                 updatePageSize();
                 updateFormPosition();
                 updateFormSize();
+                draw();
                 showStatus('✓ הגדרות נטענו', 'info');
             } catch (e) { console.error(e); }
         }

@@ -30,7 +30,14 @@ async function verify() {
                 document.getElementById('formX').value = '0.5';
                 document.getElementById('formY').value = '0.7';
                 updateFormPosition();
+                moveForm('right');
+                moveForm('up');
+                saveCalibration();
             });
+            await frame.goto(frame.url());
+            assert.deepEqual(await frame.evaluate(() => [
+                Number(document.getElementById('formX').value), Number(document.getElementById('formY').value)
+            ]), [0.6, 0.6]);
             const points = await frame.evaluate(() => {
                 const origin = document.getElementById('pageBase').getBoundingClientRect();
                 return Array.from(document.querySelectorAll('.mark.final'), mark => {
@@ -52,18 +59,25 @@ async function verify() {
                 const file = await download;
                 assert.equal(file.suggestedFilename(), 'LottoAmir-' + (type === 'short' ? 10 : 14) + '.pdf');
                 await file.saveAs(pdf);
-                const prefix = path.join(temp, type + String(template));
-                execFileSync('pdftoppm', ['-r', '96', '-png', pdf, prefix]);
-                assert.ok(!fs.existsSync(prefix + '-2.png'), 'expected a single sheet');
-                const png = PNG.sync.read(fs.readFileSync(prefix + '-1.png'));
-                let ink = 0;
-                for (let i = 0; i < png.data.length; i += 4) {
-                    if (Math.min(...png.data.subarray(i, i + 3)) < 140) ink++;
-                }
-                assert.ok(template ? ink > 10000 : ink > 1000 && ink < 10000, type + ' template=' + template + ' ink=' + ink);
-                for (const [x, y] of points) {
-                    const offset = (y * png.width + x) * 4;
-                    assert.ok(png.data.subarray(offset, offset + 3).every(value => value < 70), 'missing mark at ' + [x, y]);
+                verifyPixels(pdf, 'download');
+                const nativePdf = path.join(temp, type + '-native.pdf');
+                await page.pdf({ path: nativePdf, format: 'A4', printBackground: false });
+                verifyPixels(nativePdf, 'native');
+
+                function verifyPixels(pdf, mode) {
+                    const prefix = path.join(temp, type + mode + String(template));
+                    execFileSync('pdftoppm', ['-r', '96', '-png', pdf, prefix]);
+                    assert.ok(!fs.existsSync(prefix + '-2.png'), 'expected a single sheet');
+                    const png = PNG.sync.read(fs.readFileSync(prefix + '-1.png'));
+                    let ink = 0;
+                    for (let i = 0; i < png.data.length; i += 4) {
+                        if (Math.min(...png.data.subarray(i, i + 3)) < 140) ink++;
+                    }
+                    assert.ok(template ? ink > 10000 : ink > 1000 && ink < 10000, type + ' template=' + template + ' ink=' + ink);
+                    for (const [x, y] of points) {
+                        const offset = (y * png.width + x) * 4;
+                        assert.ok(png.data.subarray(offset, offset + 3).every(value => value < 70), 'missing mark at ' + [x, y]);
+                    }
                 }
             }
         }
