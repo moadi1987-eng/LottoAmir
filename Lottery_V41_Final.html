@@ -384,7 +384,9 @@
             background-size: 100% 100%;
             background-repeat: no-repeat;
         }
-        .no-bg { background-image: none !important; outline: 2px dashed #e74c3c; }
+        #formImage { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        .no-bg { outline: 2px dashed #e74c3c; }
+        .no-bg #formImage { display: none; }
 
         .mark {
             position: absolute;
@@ -432,13 +434,14 @@
 
         @media print {
             @page { margin: 0; }
-            body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: white; }
+            body, html { display: block; margin: 0; padding: 0; width: 100%; height: auto; overflow: visible; background: white; }
             .sidebar, .manual-picker-overlay { display: none !important; }
-            .preview-wrapper { display: block; padding: 0; margin: 0; overflow: visible; width: 100%; height: 100%; }
+            .preview-wrapper { display: block; padding: 0; margin: 0; overflow: visible; background: transparent; border-radius: 0; }
             .page-base { box-shadow: none; margin: 0; width: 100%; height: 100%; position: absolute; top: 0; left: 0; overflow: visible; }
             #lottoForm { outline: none; border: none; } 
             * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
             .mark.debug { display: none !important; }
+            .mark.final { border-left: var(--mark-width) solid black; }
         }
     </style>
 </head>
@@ -502,7 +505,7 @@
                 🎲 מלא אוטומטי
             </button>
             <div class="grid-2" style="margin-top:8px;">
-                <button class="btn-primary" onclick="window.print()">🖨️ הדפס</button>
+                <button class="btn-primary" onclick="printFilledForm()">🖨️ הדפס</button>
                 <button class="btn-secondary" onclick="resetAll()">🔄 איפוס</button>
             </div>
         </div>
@@ -666,7 +669,7 @@
 
     <div class="preview-wrapper">
         <div id="pageBase" class="page-base">
-            <div id="lottoForm"></div>
+            <div id="lottoForm"><img id="formImage" alt="" draggable="false"></div>
         </div>
     </div>
 
@@ -815,7 +818,7 @@
         }
 
         function setFormImage(imageData) {
-            document.getElementById('lottoForm').style.backgroundImage = `url('${imageData}')`;
+            document.getElementById('formImage').src = imageData;
         }
 
         function updateImageStatusDots() {
@@ -1308,7 +1311,7 @@
         }
 
         // ========== ציור ==========
-        function draw() {
+        function draw(debug = state.isDebug) {
             const form = document.getElementById('lottoForm');
             form.querySelectorAll('.mark').forEach(m => m.remove());
             
@@ -1336,7 +1339,7 @@
                     tableY += Math.floor(i / 2) * calib.pairGap;
                 }
                 
-                if (state.isDebug) {
+                if (debug) {
                     drawNumbers(form, [...Array(37)].map((_, j) => j+1), tableY, calib, true);
                     drawStrong(form, [1,2,3,4,5,6,7], tableY, calib, true);
                 } else if (state.tickets[i] && state.tickets[i].nums && state.tickets[i].nums.length > 0) {
@@ -1344,6 +1347,27 @@
                     if (state.tickets[i].strong) drawStrong(form, [state.tickets[i].strong], tableY, calib, false);
                 }
             }
+        }
+
+        window.addEventListener('beforeprint', () => draw(false));
+        window.addEventListener('afterprint', () => draw());
+
+        async function printFilledForm() {
+            const image = document.getElementById('formImage');
+            const showImage = !image.parentElement.classList.contains('no-bg');
+            if (showImage) {
+                try {
+                    await image.decode();
+                } catch {
+                    alert('תמונת הטופס לא נטענה. יש לטעון את הטופס מחדש.');
+                    return;
+                }
+            } else if (!state.tickets.some((ticket, i) => state.tables[i] && ticket?.nums?.length)) {
+                alert('כדי להדפיס יש למלא טבלה או להציג את תמונת הטופס.');
+                return;
+            }
+            window.focus();
+            window.print();
         }
 
         function drawNumbers(container, nums, tableY, calib, isDebug) {
@@ -1399,6 +1423,7 @@
             } else {
                 // סימון סופי
                 mark.style.width = markW + 'px';
+                mark.style.setProperty('--mark-width', markW + 'px');
                 mark.style.height = markH + 'px';
             }
             container.appendChild(mark);
@@ -1807,13 +1832,11 @@
                     const formState = JSON.parse(saved);
                     // Only load if less than 5 minutes old
                     if (Date.now() - formState.timestamp < 300000) {
+                        if (PRESETS[formState.formType] && formState.formType !== state.formType) {
+                            setFormType(formState.formType);
+                        }
                         state.tickets = formState.tickets || [];
                         state.tables = formState.tables || [];
-                        if (formState.formType && formState.formType !== state.formType) {
-                            // Switch form type if needed
-                            state.formType = formState.formType;
-                            updateFormTypeUI();
-                        }
                         // Update UI
                         for (let i = 0; i < state.maxTables; i++) {
                             updateTableUI(i);

@@ -609,24 +609,15 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
         
-        // Print form - open in new window for proper printing
         function printForm() {
             try {
-                // Try to sync form state before opening
-                const formIframe = document.getElementById('formIframe');
-                if (formIframe && formIframe.contentWindow) {
-                    try {
-                        // Ask iframe to save its state to localStorage
-                        formIframe.contentWindow.postMessage({ type: 'SAVE_STATE' }, '*');
-                    } catch (e) {
-                        console.log('Save state error:', e);
-                    }
+                const form = document.getElementById('formIframe').contentWindow;
+                if (typeof form.printFilledForm !== 'function') {
+                    alert('הטופס עדיין נטען. נסו להדפיס שוב בעוד רגע.');
+                    return;
                 }
-                
-                // Open the form file directly in new window for printing
-                setTimeout(() => {
-                    window.open('Lottery_V41_Final.html', '_blank');
-                }, 100);
+                setActiveSection('form', { preserveScroll: true });
+                form.printFilledForm();
             } catch (e) {
                 console.log('Print error:', e);
                 alert('❌ שגיאה בפתיחת הטופס להדפסה');
