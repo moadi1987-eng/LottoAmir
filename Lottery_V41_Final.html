@@ -444,6 +444,7 @@
             .mark.final { border-left: var(--mark-width) solid black; }
         }
     </style>
+    <link rel="stylesheet" href="form-print.css">
 </head>
 <body>
 
@@ -1311,8 +1312,7 @@
         }
 
         // ========== ציור ==========
-        function draw(debug = state.isDebug) {
-            const form = document.getElementById('lottoForm');
+        function draw(debug = state.isDebug, form = document.getElementById('lottoForm')) {
             form.querySelectorAll('.mark').forEach(m => m.remove());
             
             const preset = PRESETS[state.formType];
@@ -1352,22 +1352,60 @@
         window.addEventListener('beforeprint', () => draw(false));
         window.addEventListener('afterprint', () => draw());
 
+        function makePrintSheet(doc, showImage) {
+            const form = document.getElementById('lottoForm');
+            const page = document.getElementById('pageBase');
+            const sheet = doc.createElement('div');
+            sheet.id = 'printSheet';
+            sheet.style.width = page.style.width;
+            sheet.style.height = page.style.height;
+            const place = element => {
+                Object.assign(element.style, { left: form.style.marginLeft, top: form.style.marginTop,
+                    width: form.style.width, height: form.style.height });
+                sheet.append(element);
+            };
+            if (showImage) {
+                const image = doc.createElement('img');
+                image.src = document.getElementById('formImage').src;
+                place(image);
+            }
+            const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            place(svg);
+            const marks = document.createElement('div');
+            draw(false, marks);
+            for (const mark of marks.children) {
+                const ellipse = doc.createElementNS(svg.namespaceURI, 'ellipse');
+                ellipse.setAttribute('cx', mark.style.left);
+                ellipse.setAttribute('cy', mark.style.top);
+                ellipse.setAttribute('rx', parseFloat(mark.style.width) / 2);
+                ellipse.setAttribute('ry', parseFloat(mark.style.height) / 2);
+                svg.append(ellipse);
+            }
+            return sheet;
+        }
+
         async function printFilledForm() {
             const image = document.getElementById('formImage');
             const showImage = !image.parentElement.classList.contains('no-bg');
-            if (showImage) {
-                try {
-                    await image.decode();
-                } catch {
-                    alert('תמונת הטופס לא נטענה. יש לטעון את הטופס מחדש.');
-                    return;
-                }
-            } else if (!state.tickets.some((ticket, i) => state.tables[i] && ticket?.nums?.length)) {
+            if (!showImage && !state.tickets.some((ticket, i) => state.tables[i] && ticket?.nums?.length)) {
                 alert('כדי להדפיס יש למלא טבלה או להציג את תמונת הטופס.');
                 return;
             }
-            window.focus();
-            window.print();
+            const host = window.frameElement?.id === 'formIframe' ? window.parent : window;
+            const doc = host.document;
+            doc.getElementById('printSheet')?.remove();
+            const sheet = makePrintSheet(doc, showImage);
+            doc.body.append(sheet);
+            try {
+                if (showImage) await sheet.querySelector('img').decode();
+                if (!sheet.isConnected) return;
+                host.addEventListener('afterprint', () => sheet.remove(), { once: true });
+                host.focus();
+                host.print();
+            } catch {
+                sheet.remove();
+                alert('לא ניתן להכין את הטופס להדפסה. נסו שוב.');
+            }
         }
 
         function drawNumbers(container, nums, tableY, calib, isDebug) {

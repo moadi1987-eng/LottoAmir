@@ -1,0 +1,17 @@
+#printSheet { display: none; }
+@media print {
+    @page { margin: 0; }
+    html:has(#printSheet), body:has(> #printSheet) {
+        display: block !important;
+        position: static !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        background: white !important;
+    }
+    body:has(> #printSheet) > :not(#printSheet) { display: none !important; }
+    #printSheet { display: block; position: relative; direction: ltr; margin: 0 auto 0 0; }
+    #printSheet > * { display: block; position: absolute; overflow: visible; }
+}

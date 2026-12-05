@@ -19,31 +19,35 @@ async function verify() {
             return route.fulfill({ path: file });
         });
         await page.goto('http://print.test/Lotto_All_In_One.html');
-        const frame = page.frames().find(item => item.url().endsWith('Lottery_V41_Final.html'));
+        const frame = page.frames().find(item => new URL(item.url()).pathname.endsWith('Lottery_V41_Final.html'));
+        await page.evaluate(() => { window.print = () => window.printCalls = (window.printCalls || 0) + 1; });
+        let calls = 0;
         for (const type of ['short', 'long']) {
             await frame.evaluate(type => {
                 setFormType(type);
-                fillAllFromCombinations([{ numbers: [1, 2, 3, 4, 5, 6], strong: 4 }]);
+                fillAllFromCombinations(Array.from({length: state.maxTables}, () => ({ numbers: [1, 2, 3, 4, 5, 6], strong: 4 })));
             }, type);
             await frame.goto(frame.url());
-            assert.equal(await frame.locator('.mark.final').count(), 7);
-            await frame.evaluate(() => {
-                toggleDebug();
-                window.print = () => { window.printCalls = (window.printCalls || 0) + 1; };
+            const points = await frame.evaluate(() => {
+                const origin = document.getElementById('pageBase').getBoundingClientRect();
+                return Array.from(document.querySelectorAll('.mark.final'), mark => {
+                    const box = mark.getBoundingClientRect();
+                    return [Math.round(box.left + box.width / 2 - origin.left), Math.round(box.top + box.height / 2 - origin.top)];
+                });
             });
-            await page.locator('#navPrintBtn').click();
-            await frame.waitForFunction(() => window.printCalls === 1);
-            await frame.getByRole('button', { name: '🖨️ הדפס', exact: true }).click();
-            await frame.waitForFunction(() => window.printCalls === 2);
-
-            // Chromium exports PDFs from a top-level document. Restore the very same ticket.
-            const ticket = await context.newPage();
-            await ticket.goto(frame.url());
-            await ticket.evaluate(async () => { await formImage.decode(); toggleDebug(); toggleBg(); });
+            assert.equal(points.length, type === 'long' ? 98 : 70);
+            await frame.evaluate(() => toggleBg());
             const pdf = path.join(temp, type + '.pdf');
             for (const template of [false, true]) {
-                if (template) await ticket.evaluate(() => toggleBg());
-                await ticket.pdf({ path: pdf, format: 'A4', printBackground: false });
+                if (template) {
+                    await frame.evaluate(() => { toggleBg(); toggleDebug(); });
+                    await page.locator('#navPrintBtn').click();
+                } else {
+                    await frame.getByRole('button', { name: '🖨️ הדפס', exact: true }).click();
+                }
+                await page.waitForFunction(expected => window.printCalls === expected, ++calls);
+                assert.equal(await page.locator('#printSheet ellipse').count(), points.length);
+                await page.pdf({ path: pdf, format: 'A4', printBackground: false });
                 const prefix = path.join(temp, type + String(template));
                 execFileSync('pdftoppm', ['-r', '96', '-png', pdf, prefix]);
                 assert.ok(!fs.existsSync(prefix + '-2.png'), 'expected a single sheet');
@@ -52,9 +56,12 @@ async function verify() {
                 for (let i = 0; i < png.data.length; i += 4) {
                     if (Math.min(...png.data.subarray(i, i + 3)) < 140) ink++;
                 }
-                assert.ok(template ? ink > 5000 : ink > 100 && ink < 1000, type + ' template=' + template + ' ink=' + ink);
+                assert.ok(template ? ink > 10000 : ink > 1000 && ink < 10000, type + ' template=' + template + ' ink=' + ink);
+                for (const [x, y] of points) {
+                    const offset = (y * png.width + x) * 4;
+                    assert.ok(png.data.subarray(offset, offset + 3).every(value => value < 70), 'missing mark at ' + [x, y]);
+                }
             }
-            await ticket.close();
         }
     } finally {
         await browser.close();
