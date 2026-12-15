@@ -68717,8 +68717,47 @@
         }
       },
       "sourceUrl": "https://www.pais.co.il/Lotto/CurrentLotto.aspx?lotteryId=3994"
+    },
+    "3995": {
+      "drawDate": "15/12/2026",
+      "drawNumber": 3995,
+      "regular": {
+        "3": {
+          "prizeIls": 15,
+          "winnerCount": 67789
+        },
+        "3+strong": {
+          "prizeIls": 60,
+          "winnerCount": 10588
+        },
+        "4": {
+          "prizeIls": 72,
+          "winnerCount": 5368
+        },
+        "4+strong": {
+          "prizeIls": 234,
+          "winnerCount": 821
+        },
+        "5": {
+          "prizeIls": 1181,
+          "winnerCount": 118
+        },
+        "5+strong": {
+          "prizeIls": 9583,
+          "winnerCount": 16
+        },
+        "6": {
+          "prizeIls": 0,
+          "winnerCount": 0
+        },
+        "6+strong": {
+          "prizeIls": 0,
+          "winnerCount": 0
+        }
+      },
+      "sourceUrl": "https://www.pais.co.il/Lotto/CurrentLotto.aspx?lotteryId=3995"
     }
   },
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T21:55:19.650350+00:00"
+  "updatedAt": "2026-12-15T21:55:21.434923+00:00"
 }
