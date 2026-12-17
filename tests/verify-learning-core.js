@@ -49,7 +49,7 @@ async function main() {
   assert.equal(core.LEGACY_COMPLETION_VERSION, 'frequency-fill-v1');
   assert.equal(
     core.CORE_VERSION,
-    `${strategy.ALGORITHM_VERSION}:${strategy.CONSTRAINT_VERSION}:legacy-frequency-fill-v1:learner-balanced-coverage-v1`,
+    `${strategy.ALGORITHM_VERSION}:${strategy.CONSTRAINT_VERSION}:legacy-frequency-fill-v1:learner-low-overlap-v1`,
   );
   assert.equal(core.parseLearningDate('2026-02-28'), '2026-02-28');
   assert.equal(core.parseLearningDate('28/02/2026'), '2026-02-28');

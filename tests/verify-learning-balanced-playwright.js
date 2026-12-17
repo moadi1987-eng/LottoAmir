@@ -4,7 +4,26 @@ const assert = require('assert/strict');
 const { openLearningHarness } = require('./helpers/learning-browser');
 
 const OLD_VERSION = 'lotto-backtest-v2:forms-v2:legacy-frequency-fill-v1';
-const NEW_VERSION = OLD_VERSION + ':learner-balanced-coverage-v1';
+const BALANCED_VERSION = OLD_VERSION + ':learner-balanced-coverage-v1';
+const NEW_VERSION = OLD_VERSION + ':learner-low-overlap-v1';
+// Captured before the upgrade at cutoffs 3699 and 3700 (window 500).
+// The last number of each line is the strong number.
+const priorTickets = [
+  [
+    [1, 8, 10, 15, 20, 27, 5], [2, 3, 4, 6, 11, 14, 6], [5, 7, 9, 17, 19, 24, 7],
+    [12, 13, 18, 21, 29, 34, 1], [16, 22, 23, 33, 35, 37, 2], [26, 28, 30, 32, 36, 37, 3],
+    [2, 10, 20, 23, 25, 31, 4], [1, 3, 4, 12, 15, 24, 5], [5, 6, 7, 11, 32, 34, 6],
+    [8, 9, 19, 21, 28, 36, 7], [17, 22, 26, 27, 29, 33, 1], [13, 14, 16, 24, 25, 30, 2],
+    [3, 8, 15, 18, 31, 35, 3], [4, 5, 10, 18, 20, 26, 4],
+  ],
+  [
+    [1, 8, 17, 22, 26, 27, 1], [2, 3, 4, 6, 10, 13, 6], [5, 7, 9, 15, 18, 23, 7],
+    [11, 12, 16, 19, 29, 34, 2], [14, 20, 21, 33, 35, 37, 3], [25, 28, 30, 32, 36, 37, 4],
+    [2, 17, 21, 24, 27, 31, 5], [1, 3, 4, 11, 22, 23, 1], [5, 6, 7, 10, 32, 34, 6],
+    [8, 9, 18, 19, 28, 36, 7], [15, 20, 25, 26, 29, 33, 2], [12, 13, 14, 23, 24, 30, 3],
+    [3, 8, 16, 22, 31, 35, 4], [4, 5, 16, 17, 25, 27, 5],
+  ],
+];
 const PIN_V1 = ' {"old":"opaque PIN bytes"} ';
 const PIN_V2 = '{"slots":[1,2,3,4],"history":"leave unchanged"}';
 
@@ -21,9 +40,8 @@ function expectedScore(lines, draw) {
     strongMatches: rows.filter(row => row.strongMatch).length };
 }
 
-// This fails if the controller still appends the former concentrated generator,
-// even if the snapshot has been relabeled with the new version.
-function assertBalanced(lines) {
+// A relabeled old ticket must not pass as a low-overlap ticket.
+function assertLowOverlap(lines) {
   assert.equal(lines.length, 14);
   assert.equal(new Set(lines.map(line => line.numbers.join(','))).size, 14);
   const exposures = new Map(); const triples = new Set();
@@ -35,21 +53,22 @@ function assertBalanced(lines) {
     }
   }
   assert.deepEqual([...exposures.keys()].sort((a, b) => a - b), Array.from({ length: 37 }, (_, i) => i + 1));
+  assert.ok(Math.min(...exposures.values()) >= 2);
   assert.ok(Math.max(...exposures.values()) <= 3, 'Balanced tickets cap number exposure at three');
   assert.equal(triples.size, 280);
   for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
-    assert.ok(lines[i].numbers.filter(number => lines[j].numbers.includes(number)).length <= 2,
-      'Balanced tickets share at most two ordinary numbers');
+    assert.ok(lines[i].numbers.filter(number => lines[j].numbers.includes(number)).length <= 1,
+      'Low-overlap tickets share at most one ordinary number per pair of lines');
   }
 }
 
-async function main() {
+async function verifyUpgrade(oldVersion, pendingVersion = oldVersion) {
   const h = await openLearningHarness();
   const { page, baseUrl } = h;
   try {
     // Seed the on-disk format that predates this release. Bypass the NEW writer
     // so the regression tests an upgrade read, not whether it can create old data.
-    const original = await page.evaluate(async ({ oldVersion, pin1, pin2 }) => {
+    const original = await page.evaluate(async ({ oldVersion, pendingVersion, balancedVersion, priorTickets, pin1, pin2 }) => {
       const core = LottoLearningCore;
       const rows = LottoLearningFixture.buildLearningDraws(701);
       const seedHex = '00112233445566778899aabbccddeeff';
@@ -60,11 +79,14 @@ async function main() {
       for (const anchor of [3699, 3700]) {
         const history = rows.filter(draw => draw.drawNumber <= anchor);
         const arms = core.buildArms(history, anchor, 500, seedHex, 'live');
-        // This API intentionally remains the original baseline form2 generator.
-        arms.learner = core.generatePolicyForm(history, anchor, 500);
+        const version = anchor === 3700 ? pendingVersion : oldVersion;
+        arms.learner = version === balancedVersion
+          ? priorTickets[anchor - 3699].map((line, i) => ({ comboNum: i + 1,
+            strategy: 'פיזור מאוזן • שכיחות עבר', numbers: line.slice(0, 6), strong: line[6] }))
+          : core.generatePolicyForm(history, anchor, 500);
         const createdAt = history.at(-1).date + 'T12:00:00Z';
         snapshots.push({ experimentId: experiment.id, target: anchor + 1, anchor, createdAt,
-          protocolVersion: core.PROTOCOL_VERSION, coreVersion: oldVersion, seedHex, window: 500,
+          protocolVersion: core.PROTOCOL_VERSION, coreVersion: version, seedHex, window: 500,
           source: { kind: 'canonical', url: 'NUMBERS.xlsx', fetchedAt: createdAt,
             generation: 1, digest: await core.hashHistory(history) }, arms });
       }
@@ -96,14 +118,14 @@ async function main() {
       });
       localStorage.setItem('lottoPinnedFormsV1', pin1); localStorage.setItem('lottoPinnedFormsV2', pin2);
       return state;
-    }, { oldVersion: OLD_VERSION, pin1: PIN_V1, pin2: PIN_V2 });
+    }, { oldVersion, pendingVersion, balancedVersion: BALANCED_VERSION, priorTickets, pin1: PIN_V1, pin2: PIN_V2 });
 
     const opened = await page.evaluate(async () => {
       const store = await LottoLearningStore.open();
       try { return await store.read(); } finally { store.close(); }
     });
     assert.equal(opened.compatibility, 'compatible',
-      'Known pre-balanced experiments must remain writable after the core upgrade: ' + opened.incompatibilityCodes.join(','));
+      'Known experiments must remain writable after the core upgrade: ' + opened.incompatibilityCodes.join(','));
     assert.deepEqual(opened, original, 'Opening an old database must not migrate any stored record or version');
     console.log('PASS old-version physical state opens unchanged after upgrade');
 
@@ -136,12 +158,13 @@ async function main() {
     }
     assert.equal(mixed.experiment.lastProcessedDraw, 3701);
     assert.equal(mixed.snapshots.at(-1).coreVersion, NEW_VERSION);
-    assertBalanced(mixed.snapshots.at(-1).arms.learner);
+    assertLowOverlap(mixed.snapshots.at(-1).arms.learner);
     for (const arm of ['learner', 'legacy', 'random']) {
       assert.deepEqual(mixed.observations.at(-1).scores[arm], expectedScore(original.snapshots[1].arms[arm], mixed.observations.at(-1).draw));
     }
     assert.equal(mixed.revision, original.revision + 1);
-    console.log('PASS next target appends a balanced ticket; old tickets, decisions, results and header remain intact');
+    assert.deepEqual((await page.evaluate(() => publishUpgrade(702))).stored, mixed, 'New ticket is stable on repeat refresh');
+    console.log('PASS next target appends a low-overlap ticket; old tickets, decisions, results and header remain intact');
 
     // The visible method must come from each saved snapshot, never the current
     // engine or experiment header (which deliberately remains the old version).
@@ -154,12 +177,16 @@ async function main() {
     const panel = page.locator('#learningExperimentCard');
     const pendingMethod = panel.locator('[data-learning-snapshot-id="' + mixed.experiment.id + ':3702"] [data-learning-method]');
     const previousMethod = panel.locator('[data-learning-latest-result] [data-learning-method]');
-    assert.match(await pendingMethod.textContent(), /פיזור מאוזן/);
-    assert.match(await previousMethod.textContent(), /שיטה קודמת/);
-    // Only the legacy tickets have outcomes here. The pending balanced ticket
-    // must not be attributed to the success-rate summary as a completed result.
+    assert.equal(await pendingMethod.getAttribute('data-learning-method'), 'low-overlap');
+    assert.match(await pendingMethod.textContent(), /צמצום חפיפות/);
+    assert.match(await previousMethod.textContent(), pendingVersion === BALANCED_VERSION ? /פיזור מאוזן/ : /שיטה קודמת/);
+    const first = panel.locator('[data-learning-history-target="3700"]');
+    await first.locator('summary').first().click();
+    assert.equal(await first.locator('[data-learning-method]').getAttribute('data-learning-method'),
+      oldVersion === BALANCED_VERSION ? 'balanced' : 'legacy');
     const mixedNotice = await panel.locator('[data-learning-mixed-methods]').textContent();
     assert.match(mixedNotice, /היסטוריית המעקב/);
+    assert.doesNotMatch(mixedNotice, /שתי שיטות/);
     assert.match(mixedNotice, /ממתין.*אינו נכלל/);
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(await pendingMethod.isVisible(), true, 'Current method is visible on mobile');
@@ -255,8 +282,14 @@ async function main() {
     assert.deepEqual(unknown, { compatibility: 'readonly', codes: ['UNKNOWN_CORE'], commit: 'INCOMPATIBLE_STORE',
       pause: 'INCOMPATIBLE_STORE', rawExport: true, unchanged: true, pins: [PIN_V1, PIN_V2] });
     console.log('PASS unknown snapshot versions remain readonly and raw-exportable without any mutation');
-    console.log('Balanced learner upgrade browser verification passed');
+    console.log('Low-overlap learner upgrade verified:', oldVersion, pendingVersion);
   } finally { await h.close(); }
+}
+
+async function main() {
+  await verifyUpgrade(BALANCED_VERSION);
+  await verifyUpgrade(OLD_VERSION);
+  await verifyUpgrade(OLD_VERSION, BALANCED_VERSION);
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

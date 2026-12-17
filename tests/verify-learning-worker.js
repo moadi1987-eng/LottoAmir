@@ -44,6 +44,8 @@ async function main() {
     assert.equal((await run({ operation: 'hash', options: { cutoffs } })).code, 'INVALID_CUTOFF');
   }
   assert.equal((await run({ operation: 'hash', coreVersion: 'old', options: { cutoffs: [] } })).code, 'INVALID_VERSION');
+  const priorVersion = core.LEGACY_CORE_VERSION + ':learner-balanced-coverage-v1';
+  assert.equal((await run({ operation: 'hash', coreVersion: priorVersion, options: { cutoffs: [] } })).code, 'INVALID_VERSION');
   console.log('PASS worker hashes full historical prefix and rejects invalid cutoffs under version fences');
   if (process.argv.includes('--hash-only')) return;
   complete = await run();

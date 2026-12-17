@@ -7,16 +7,16 @@ const { buildLearningDraws } = require('./fixtures/learning-fixture');
 
 // These literal rows are the frozen research template, NOT calculated by the generator.
 const expectedTemplate = [
-  [1, 2, 3, 4, 11, 27], [5, 6, 7, 9, 13, 16], [8, 10, 12, 18, 20, 24],
-  [14, 15, 19, 21, 29, 34], [17, 22, 23, 33, 35, 37], [26, 28, 30, 32, 36, 37],
-  [1, 3, 5, 23, 25, 31], [2, 4, 6, 7, 14, 24], [8, 9, 10, 13, 32, 34],
-  [11, 12, 20, 21, 28, 36], [18, 22, 26, 27, 29, 33], [15, 16, 17, 24, 25, 30],
-  [2, 6, 11, 19, 31, 35], [1, 3, 7, 8, 19, 26],
+  [5, 14, 18, 24, 25, 34], [1, 4, 16, 26, 27, 29], [7, 8, 9, 13, 14, 17],
+  [2, 3, 11, 29, 32, 37], [2, 10, 13, 16, 20, 22], [3, 6, 7, 10, 19, 24],
+  [2, 6, 8, 26, 28, 34], [1, 7, 12, 15, 21, 30], [6, 9, 11, 18, 20, 23],
+  [3, 4, 8, 12, 25, 31], [11, 15, 22, 26, 33, 35], [17, 23, 24, 30, 33, 36],
+  [5, 19, 21, 27, 31, 37], [1, 19, 28, 32, 35, 36],
 ];
 
 function geometry(lines) {
   assert.equal(lines.length, 14);
-  const counts = new Map(); const triples = new Set();
+  const counts = new Map(); const pairs = new Set(); const triples = new Set();
   for (const [i, line] of lines.entries()) {
     assert.equal(line.comboNum, i + 1);
     assert.equal(new Set(line.numbers).size, 6);
@@ -25,14 +25,19 @@ function geometry(lines) {
       assert.ok(Number.isInteger(n) && n >= 1 && n <= 37);
       counts.set(n, (counts.get(n) || 0) + 1);
     }
+    for (let a = 0; a < 5; a++) for (let b = a + 1; b < 6; b++) {
+      pairs.add([line.numbers[a], line.numbers[b]].join(','));
+    }
     for (let a = 0; a < 4; a++) for (let b = a + 1; b < 5; b++) for (let c = b + 1; c < 6; c++) {
       triples.add([line.numbers[a], line.numbers[b], line.numbers[c]].join(','));
     }
     for (const other of lines.slice(i + 1)) {
-      assert.ok(line.numbers.filter(n => other.numbers.includes(n)).length <= 2);
+      assert.ok(line.numbers.filter(n => other.numbers.includes(n)).length <= 1, 'No pair can occur on two lines');
     }
   }
   assert.equal(counts.size, 37);
+  assert.equal(pairs.size, 210);
+  assert.ok(Math.min(...counts.values()) >= 2);
   assert.ok(Math.max(...counts.values()) <= 3);
   assert.equal(triples.size, 280);
   assert.equal(new Set(lines.map(line => line.numbers.join(','))).size, 14);
@@ -44,6 +49,7 @@ const rows = buildLearningDraws(941);
 const before = structuredClone(rows);
 const flat = rows.slice(0, 700).map(row => ({ ...row, numbers: [1, 2, 3, 4, 5, 6], strong: 7 }));
 const flatForm = core.generateBalancedPolicyForm(flat, 3699, 100);
+geometry(flatForm);
 assert.deepEqual(flatForm.map(line => line.numbers), expectedTemplate, 'Frequency ties use ascending numbers and the frozen template');
 assert.deepEqual(flatForm.map(line => line.strong), [7, 1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6]);
 

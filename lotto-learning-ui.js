@@ -260,19 +260,26 @@
       });
       table.append(head, body); wrapper.append(table); return wrapper;
     }
+    function learnerMethod(version) {
+      const core = runtime.LottoLearningCore;
+      if (version === core.CORE_VERSION) {
+        return node('p', 'צמצום חפיפות • כל אחד מ־37 המספרים מופיע פעמיים או שלוש • לכל שתי שורות יש לכל היותר מספר רגיל אחד משותף',
+          { 'data-learning-method': 'low-overlap' });
+      }
+      if (version === core.BALANCED_CORE_VERSION) {
+        return node('p', 'פיזור מאוזן • כיסוי 37 מספרים • עד 3 הופעות למספר • עד 2 מספרים משותפים בין שורות',
+          { 'data-learning-method': 'balanced' });
+      }
+      return node('p', 'שיטה קודמת • הטופס השמור נשאר ללא שינוי', { 'data-learning-method': 'legacy' });
+    }
+
     function armTables(parent, snapshot, observation, prize, active = false, simple = false, experiment = null, decisions = []) {
       const comparisons = simple ? node('details', null, { 'data-learning-key': `comparisons-${snapshot.target}` }) : null;
       if (comparisons) comparisons.append(node('summary', 'פרטי השיטה וטפסי השוואה'));
       Object.entries(armNames).forEach(([arm, label]) => {
         const target = arm === 'learner' ? node('section') : node('details');
         if (!simple || arm !== 'learner') target.append(node(arm === 'learner' ? 'h4' : 'summary', label));
-        if (arm === 'learner') {
-          const balanced = snapshot.coreVersion === runtime.LottoLearningCore.CORE_VERSION;
-          target.append(node('p', balanced
-            ? 'פיזור מאוזן • כיסוי 37 מספרים • עד 3 הופעות למספר • עד 2 מספרים משותפים בין שורות'
-            : 'שיטה קודמת • הטופס השמור נשאר ללא שינוי; הפיזור המאוזן יחול על טפסים חדשים בלבד',
-          { 'data-learning-method': balanced ? 'balanced' : 'legacy' }));
-        }
+        if (arm === 'learner') target.append(learnerMethod(snapshot.coreVersion));
         const distinct = new Set(snapshot.arms[arm].map(line => line.numbers.slice().sort((a, b) => a - b).join(','))).size;
         const distinctLabel = node('p', `${label} — שישיות שונות: ${distinct} מתוך ${snapshot.arms[arm].length}`, { 'data-learning-distinct': arm });
         (simple && arm === 'learner' ? comparisons : target).append(distinctLabel);
@@ -358,7 +365,7 @@
         armTables(card, snapshot, latest, prize, false, true, state.experiment, state.decisions); live.append(card);
       }
       if (new Set(state.snapshots.map(snapshot => snapshot.coreVersion)).size > 1) {
-        advancedReport.append(node('p', 'היסטוריית המעקב כוללת שתי שיטות. טופס ממתין אינו נכלל באחוז ההצלחה; נספרות רק תוצאות כשירות של טפסים שנבדקו. הסיכום אינו מדד נפרד לפיזור המאוזן.', { 'data-learning-mixed-methods': '' }));
+        advancedReport.append(node('p', 'היסטוריית המעקב כוללת כמה שיטות. טופס ממתין אינו נכלל באחוז ההצלחה. הסיכום משלב את כל התוצאות הכשירות ואינו מודד שיטה אחת בנפרד.', { 'data-learning-mixed-methods': '' }));
       }
       summary(advancedReport, report);
       live.append(node('h3', 'היסטוריית הטפסים'));

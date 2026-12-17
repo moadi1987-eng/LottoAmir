@@ -13,17 +13,18 @@
   const PROTOCOL_VERSION = 'learning-experiment-v1';
   const LEGACY_COMPLETION_VERSION = 'frequency-fill-v1';
   const LEGACY_CORE_VERSION = `${LottoStrategyCore.ALGORITHM_VERSION}:${LottoStrategyCore.CONSTRAINT_VERSION}:legacy-${LEGACY_COMPLETION_VERSION}`;
-  const BALANCED_FORM_VERSION = 'balanced-coverage-v1';
+  const BALANCED_CORE_VERSION = `${LEGACY_CORE_VERSION}:learner-balanced-coverage-v1`;
+  const BALANCED_FORM_VERSION = 'low-overlap-v1';
   const CORE_VERSION = `${LEGACY_CORE_VERSION}:learner-${BALANCED_FORM_VERSION}`;
-  const SUPPORTED_CORE_VERSIONS = Object.freeze([LEGACY_CORE_VERSION, CORE_VERSION]);
-  // Frozen without draw outcomes in the 2026-12-05 research (seed 20261205).
+  const SUPPORTED_CORE_VERSIONS = Object.freeze([LEGACY_CORE_VERSION, BALANCED_CORE_VERSION, CORE_VERSION]);
+  // Layout #111: selected by exact 3+ coverage, without fitting draw outcomes.
   // Positions are frequency ranks, not lottery numbers. Never tune this from live results.
   const BALANCED_TEMPLATE = Object.freeze([
-    [1, 2, 3, 4, 11, 27], [5, 6, 7, 9, 13, 16], [8, 10, 12, 18, 20, 24],
-    [14, 15, 19, 21, 29, 34], [17, 22, 23, 33, 35, 37], [26, 28, 30, 32, 36, 37],
-    [1, 3, 5, 23, 25, 31], [2, 4, 6, 7, 14, 24], [8, 9, 10, 13, 32, 34],
-    [11, 12, 20, 21, 28, 36], [18, 22, 26, 27, 29, 33], [15, 16, 17, 24, 25, 30],
-    [2, 6, 11, 19, 31, 35], [1, 3, 7, 8, 19, 26],
+    [5, 14, 18, 24, 25, 34], [1, 4, 16, 26, 27, 29], [7, 8, 9, 13, 14, 17],
+    [2, 3, 11, 29, 32, 37], [2, 10, 13, 16, 20, 22], [3, 6, 7, 10, 19, 24],
+    [2, 6, 8, 26, 28, 34], [1, 7, 12, 15, 21, 30], [6, 9, 11, 18, 20, 23],
+    [3, 4, 8, 12, 25, 31], [11, 15, 22, 26, 33, 35], [17, 23, 24, 30, 33, 36],
+    [5, 19, 21, 27, 31, 37], [1, 19, 28, 32, 35, 36],
   ].map(row => Object.freeze(row)));
   const RANDOM_ALGORITHM_VERSION = 'fnv1a32-xorshift32-rejection-fisher-yates-v1';
   const HISTORICAL_SEED = 'learning-history-v1';
@@ -362,7 +363,7 @@
     );
     return normalizeGeneratedLines(BALANCED_TEMPLATE.map((positions, index) => ({
       comboNum: index + 1,
-      strategy: 'פיזור מאוזן • שכיחות עבר',
+      strategy: 'צמצום חפיפות • שכיחות עבר',
       numbers: positions.map(position => ranked[position - 1]),
       strong: strongRotation[index],
     })));
@@ -535,6 +536,7 @@
     PROTOCOL_VERSION,
     LEGACY_COMPLETION_VERSION,
     LEGACY_CORE_VERSION,
+    BALANCED_CORE_VERSION,
     BALANCED_FORM_VERSION,
     SUPPORTED_CORE_VERSIONS,
     CORE_VERSION,
