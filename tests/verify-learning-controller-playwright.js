@@ -182,8 +182,7 @@ async function verifyAnalyzer(h) {
     });
     await page.goto(h.baseUrl + '/lotto_analyzer.html');
     assert.equal(await page.evaluate(() => typeof window.lottoLearningReady?.then), 'function', 'Analyzer starts learning initialization independently of Analyze');
-    await page.evaluate(() => { window.defaultDone = false; loadDefaultNumbersFile().finally(() => { window.defaultDone = true; }); });
-    await page.waitForFunction(() => window.defaultDone);
+    await page.waitForFunction(() => lastAnalysis?.totalDraws === 700 && !document.querySelector('#defaultDataBtn').disabled);
     assert.equal(await page.evaluate(() => loadedExcelRows.length), 700);
     await page.locator('#fileInput').setInputFiles({ name: 'NUMBERS.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: bytes });
     await page.evaluate(async () => { releaseLearningOpen(); await lottoLearningReady; });
@@ -212,12 +211,14 @@ async function verifyAnalyzer(h) {
     assert.equal(await page.evaluate(() => lottoLearningController.readView().sourceState.kind), 'manual');
     console.log('PASS slow default fetch cannot overwrite a newer manual selection or staging');
     holdFetch = false;
+    await page.evaluate(() => { window.manualAnalysis = currentData; });
     await page.evaluate(() => loadDefaultNumbersFile());
     await page.waitForFunction(() => lottoLearningController.readView().sourceState.status === 'ready');
     const loaded = await page.evaluate(() => ({ source: lottoLearningController.readView().sourceState, analyzed: currentData }));
     assert.equal(loaded.source.kind, 'canonical');
     assert.equal(loaded.source.rowCount, 700);
-    assert.equal(loaded.analyzed.length, 700, 'Canonical staging must not replace the prior legacy analysis');
+    assert.equal(loaded.analyzed.length, 700);
+    assert.equal(await page.evaluate(() => currentData === manualAnalysis), true, 'Manual staging must not replace prior analysis');
     await page.evaluate(() => setRowSelection('1-20'));
     assert.deepEqual(await page.evaluate(() => lottoLearningController.readView().sourceState), loaded.source);
     failFetch = true;

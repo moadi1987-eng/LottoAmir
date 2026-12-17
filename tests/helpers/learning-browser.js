@@ -39,9 +39,20 @@ async function configureLearningPage(page, { workbook, prizes = () => ({ schemaV
   const XLSX = require(sheetjs);
   await page.route(/cdn\.sheetjs\.com/, route => route.fulfill({ path: sheetjs, contentType: 'text/javascript' }));
   await page.route(/fonts\.googleapis\.com/, route => route.abort());
-  if (workbook) await page.route('**/NUMBERS.xlsx', route => route.fulfill({ body: workbookBytes(workbook(), XLSX) }));
+  await page.route('**/NUMBERS.xlsx', route => route.fulfill(workbook
+    ? { body: workbookBytes(workbook(), XLSX) } : { status: 503, body: 'No workbook fixture' }));
   await page.route('**/LOTTO_PRIZES.json', route => route.fulfill({ json: prizes() }));
   return { workbookBytes: rows => workbookBytes(rows, XLSX) };
+}
+
+async function holdNextWorkbook(page) {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route('**/NUMBERS.xlsx', async route => {
+    await gate;
+    await route.fallback();
+  }, { times: 1 });
+  return release;
 }
 
 function workbookBytes(rows, XLSX) {
@@ -96,4 +107,4 @@ async function openLearningAdvanced(page) {
   if (await details.getAttribute('open') === null) await details.locator(':scope > summary').click();
 }
 
-module.exports = { openLearningHarness, configureLearningPage, routeLearningWorkbook, learningSheetJsPath, openLearningAdvanced };
+module.exports = { openLearningHarness, configureLearningPage, routeLearningWorkbook, learningSheetJsPath, openLearningAdvanced, holdNextWorkbook };

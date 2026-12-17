@@ -1453,6 +1453,9 @@
         let currentBacktestWorker = null;
         let currentBacktestRunId = null;
         let analyzerWorkspaceMode = 'analysis';
+        let analysisPhase = 'idle';
+        let analysisRevision = 0;
+        let backtestAttempted = false;
         var comparisonFormSource = 'main';
         let currentData = null;
         const DEFAULT_NUMBERS_FILE = 'NUMBERS.xlsx';
@@ -2933,6 +2936,7 @@
         document.getElementById('fileInput').addEventListener('change', function(e) {
             const file = e.target.files[0];
             if (file) {
+                resetAnalysisRequest('staged');
                 selectedFileSource = beginLearningSource('manual');
                 loadedExcelRows = null;
                 loadedExcelSource = null;
@@ -2953,18 +2957,40 @@
 
         document.getElementById('analyzeBtn').addEventListener('click', async function() {
             const file = document.getElementById('fileInput').files[0];
+            const source = latestLearningSource;
             await ensureDefaultPrizeData();
+            if (source !== latestLearningSource) return;
             if (loadedExcelRows) runAnalysisWithRows(loadedExcelRows, loadedExcelSource);
             else if (file) runAnalysisWithFile(file, selectedFileSource);
             else showError('אנא בחר קובץ תחילה');
         });
 
-        async function loadDefaultNumbersFile({ signal, waitForLearning = false } = {}) {
+        function resetAnalysisRequest(phase) {
+            analysisRevision++;
+            analysisPhase = phase;
+            backtestAttempted = false;
+            cancelBacktest('dataset-changed');
+            currentBacktestResult = null;
+            document.getElementById('loading').style.display = 'none';
+            for (const panel of document.querySelectorAll('.backtest-panel')) panel.replaceChildren();
+            showBacktestPanel('backtestSummaryPanel');
+            syncBacktestWorkspace();
+        }
+
+        // The embedded analyzer also starts while the forms page is visible.
+        // Loading the canonical source refreshes existing tracking, never starts it.
+        window.addEventListener('DOMContentLoaded', () => {
+            if (!latestLearningSource) loadDefaultNumbersFile({ autoAnalyze: true });
+        }, { once: true });
+
+        async function loadDefaultNumbersFile({ signal, waitForLearning = false, autoAnalyze = false } = {}) {
+            resetAnalysisRequest('loading');
             const sourceRequest = beginLearningSource('canonical');
-            ensureDefaultPrizeData();
+            const prizes = ensureDefaultPrizeData();
             const btn = document.getElementById('defaultDataBtn');
-            const originalText = btn.textContent;
+            btn.dataset.label ||= btn.textContent;
             btn.disabled = true;
+            document.getElementById('analyzeBtn').disabled = true;
             btn.textContent = 'טוען...';
             document.getElementById('fileName').textContent = `טוען ${DEFAULT_NUMBERS_LABEL}...`;
 
@@ -2987,6 +3013,14 @@
                 document.getElementById('fileInput').value = '';
                 document.getElementById('fileName').textContent = `✓ ${DEFAULT_NUMBERS_LABEL} נטען (${data.length} שורות)`;
                 document.getElementById('analyzeBtn').disabled = false;
+                analysisPhase = 'staged';
+                if (autoAnalyze) {
+                    await runAnalysisWithRows(data, sourceRequest, { automatic: true });
+                    // A slow or missing prize feed must not prevent analysis.
+                    prizes.then(() => {
+                        if (sourceRequest === latestLearningSource && analysisPhase === 'ready') renderPinnedFutureComparisons();
+                    });
+                } else syncBacktestWorkspace();
                 if (waitForLearning) await accepted;
                 return true;
             } catch (error) {
@@ -2996,10 +3030,14 @@
                 loadedExcelSource = null;
                 document.getElementById('fileName').textContent = '';
                 showError('שגיאה בטעינת קובץ המספרים הקבוע: ' + error.message);
+                analysisPhase = 'failed';
+                syncBacktestWorkspace();
                 return false;
             } finally {
-                btn.disabled = false;
-                btn.textContent = originalText;
+                if (sourceRequest === latestLearningSource || latestLearningSource?.kind === 'manual') {
+                    btn.disabled = false;
+                    btn.textContent = btn.dataset.label;
+                }
             }
         }
         
@@ -3027,32 +3065,39 @@
             });
         }
 
-        async function runAnalysisWithRows(rows, stagedSource) {
+        async function runAnalysisWithRows(rows, stagedSource, options) {
             if (!stagedSource || stagedSource !== latestLearningSource || stagedSource !== loadedExcelSource || rows !== loadedExcelRows) {
                 const request = beginLearningSource('manual');
                 publishLearningSource(request, rows);
             }
-            return runAnalysisFromSource(() => rows);
+            return runAnalysisFromSource(() => rows, options);
         }
 
-        async function runAnalysisFromSource(loadRows) {
+        async function runAnalysisFromSource(loadRows, { automatic = false } = {}) {
+            resetAnalysisRequest('analyzing');
+            const revision = analysisRevision;
             document.getElementById('loading').style.display = 'block';
             document.getElementById('error').style.display = 'none';
             document.getElementById('results').style.display = 'none';
 
             try {
                 const data = await loadRows();
-                if (data === null) { document.getElementById('loading').style.display = 'none'; return; }
-                await processAnalysisRows(data);
+                if (data === null || revision !== analysisRevision) return;
+                const success = await processAnalysisRows(data, revision, automatic);
+                if (revision !== analysisRevision) return;
+                analysisPhase = success ? 'ready' : 'failed';
+                syncBacktestWorkspace();
             } catch (error) {
+                if (revision !== analysisRevision) return;
                 console.error('Error:', error);
                 showError('שגיאה בניתוח הקובץ: ' + error.message);
                 document.getElementById('loading').style.display = 'none';
+                analysisPhase = 'failed';
+                syncBacktestWorkspace();
             }
         }
 
-        async function processAnalysisRows(rawData) {
-            cancelBacktest('dataset-changed');
+        async function processAnalysisRows(rawData, revision, automatic) {
             var data = normalizeData(rawData);
             lastAnalysis = null;
             currentData = data;
@@ -3079,6 +3124,7 @@
             console.log(selectionInfo);
 
             const analysis = await analyzeData(selectedData);
+            if (revision !== analysisRevision) return false;
             lastAnalysis = analysis;
             baselineForms = {
                 main: cloneFormRows(analysis.combinations),
@@ -3105,9 +3151,10 @@
             document.getElementById('results').style.display = 'block';
             document.getElementById('rowRangeInfo').textContent = `(טווח: 1-${currentData.length} מהקובץ המקורי)`;
             document.getElementById('comparisonRowInput').max = currentData.length;
-            updateComparison();
+            updateComparison({ silent: automatic, scroll: !automatic });
             renderPinnedFormStatus();
             renderPinnedFutureComparisons();
+            return true;
         }
         
         function selectRows(data, selection) {
@@ -3212,11 +3259,9 @@
             updateProgress(85, 'יוצר קומבינציות מומלצות...');
             await yieldToUI();
             const baseline = LottoStrategyCore.generateBaselineForms(data);
-            currentCombinations = baseline.main;
 
             updateProgress(92, 'יוצר 14 קומבינציות לטופס אחר...');
             await yieldToUI();
-            currentCombinationsForm2 = baseline.form2;
 
             updateProgress(100, 'מסיים...');
             await yieldToUI();
@@ -3234,8 +3279,8 @@
                 pairs: snapshot.pairs,
                 triplets: snapshot.triplets,
                 quartets: snapshot.quartets,
-                combinations: currentCombinations,
-                combinationsForm2: currentCombinationsForm2
+                combinations: baseline.main,
+                combinationsForm2: baseline.form2
             };
         }
 
@@ -3419,14 +3464,25 @@
             document.getElementById('results').hidden = isBacktest;
             document.getElementById('learningExperimentCard').hidden = isBacktest;
             if (isBacktest) {
-                if (currentBacktestResult) {
-                    renderBacktestResult(currentBacktestResult);
-                } else {
-                    renderBacktestStatus(currentData
-                        ? `${getEffectiveBacktestRows().length} הגרלות תקינות נטענו`
-                        : 'יש לטעון ולנתח את קובץ המספרים.');
-                }
+                syncBacktestWorkspace();
                 window.scrollTo({ top: 0, behavior: 'auto' });
+            }
+        }
+
+        function syncBacktestWorkspace() {
+            const pending = analysisPhase === 'loading' || analysisPhase === 'analyzing';
+            document.getElementById('backtestRunBtn').disabled = pending;
+            if (analyzerWorkspaceMode !== 'backtest' || currentBacktestRunId || backtestAttempted) return;
+            if (pending) {
+                renderBacktestStatus(analysisPhase === 'loading' ? 'טוען את NUMBERS.xlsx…' : 'מנתח את ההגרלות…');
+            } else if (analysisPhase === 'ready') {
+                if (!currentBacktestResult) startBacktest();
+            } else if (analysisPhase === 'staged') {
+                renderBacktestStatus('נבחר קובץ חדש. לחצו על הפעל בדיקה כדי לנתח אותו.');
+            } else if (analysisPhase === 'failed') {
+                renderBacktestStatus('טעינת הנתונים או הניתוח נכשלו. לחצו על הפעל בדיקה כדי לנסות שוב.');
+            } else {
+                renderBacktestStatus(currentData ? getEffectiveBacktestRows().length + ' הגרלות תקינות נטענו' : 'ממתין לטעינת הנתונים…');
             }
         }
 
@@ -3573,9 +3629,19 @@
         }
 
         function startBacktest() {
+            if (currentBacktestRunId || analysisPhase === 'loading' || analysisPhase === 'analyzing') return;
+            if (analysisPhase === 'staged' || analysisPhase === 'failed') {
+                const file = document.getElementById('fileInput').files[0];
+                if (loadedExcelRows) return runAnalysisWithRows(loadedExcelRows, loadedExcelSource, { automatic: true });
+                if (file) return runAnalysisWithFile(file, selectedFileSource);
+                return loadDefaultNumbersFile({ autoAnalyze: true });
+            }
+            backtestAttempted = true;
             const effectiveRows = getEffectiveBacktestRows();
-            if (effectiveRows.length < 501) {
-                renderBacktestError('נדרשות לפחות 501 הגרלות תקינות להפעלת Backtest.');
+            // At least one calibration draw and one holdout draw after the longest window.
+            const minimum = Math.max(...LottoStrategyCore.BACKTEST_WINDOWS) + 2;
+            if (effectiveRows.length < minimum) {
+                renderBacktestError(`נדרשות לפחות ${minimum} הגרלות תקינות להפעלת Backtest.`);
                 return;
             }
             cancelBacktest('restart');

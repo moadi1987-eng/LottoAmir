@@ -2,7 +2,7 @@
 const assert = require('assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { openLearningHarness, openLearningAdvanced, configureLearningPage } = require('./helpers/learning-browser');
+const { openLearningHarness, openLearningAdvanced, configureLearningPage, holdNextWorkbook } = require('./helpers/learning-browser');
 const { buildLearningDraws, toLearningMatrix } = require('./fixtures/learning-fixture');
 const startName = 'התחל ניסוי ושמור טופס';
 const panel = page => page.locator('#learningExperimentCard');
@@ -140,6 +140,7 @@ async function main() {
     let draws = buildLearningDraws(700);
     let prizeDocument = { schemaVersion: 1, draws: {} };
     const routes = await configureLearningPage(page, { workbook: () => toLearningMatrix(draws), prizes: () => prizeDocument });
+    const releaseInitial = await holdNextWorkbook(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(h.baseUrl + '/lotto_analyzer.html');
     await openLearningAdvanced(page);
@@ -151,6 +152,10 @@ async function main() {
     assert.equal(await page.evaluate(() => lottoLearningController.readView().stored.experiment), null);
     assert.deepEqual(errors, []);
     console.log('PASS empty learning panel is visible, disabled and non-mutating');
+    releaseInitial();
+    await page.waitForFunction(() => lastAnalysis && lottoLearningView.sourceState.status === 'ready');
+    assert.equal(await button(page, startName).isEnabled(), true);
+    assert.equal(await page.evaluate(() => lottoLearningView.stored.experiment), null);
 
     // A filename must never mint canonical provenance, and range selection must not change learning input.
     const bytes = routes.workbookBytes(toLearningMatrix(draws));
@@ -180,11 +185,15 @@ async function main() {
     const saved = await page.evaluate(() => lottoLearningController.readView().stored);
     assert.equal(await button(page, startName).isDisabled(), true);
     assert.match(await panel(page).innerText(), /שיטה קיימת \+ השלמה קבועה/);
+    const releaseReload = await holdNextWorkbook(page);
     await page.reload();
     await openLearningAdvanced(page);
     await panel(page).locator(`[data-learning-snapshot-id="${original}"]`).waitFor();
     assert.equal(await panel(page).locator('[data-learning-history-count]').textContent(), '0');
-    assert.equal(await page.evaluate(() => lottoLearningView.sourceState.status), 'empty');
+    assert.equal(await page.evaluate(() => lottoLearningView.sourceState.status), 'loading');
+    releaseReload();
+    await page.waitForFunction(() => lastAnalysis && lottoLearningView.sourceState.status === 'ready' && !lottoLearningView.progress);
+    assert.deepEqual(await page.evaluate(() => lottoLearningView.stored.snapshots), saved.snapshots);
     const technical = panel(page).getByText('פרטים טכניים', { exact: true });
     assert.equal(await technical.count(), 1, 'Technical provenance is available without overwhelming the main summary');
     assert.equal(await technical.locator('..').getAttribute('open'), null);

@@ -149,6 +149,10 @@ vm.runInContext('currentData = __rows; selectedData = __selectedRows;', context)
 assert.strictEqual(vm.runInContext('getEffectiveBacktestRows().length', context), rows.length - 1);
 vm.runInContext("setAnalyzerWorkspace('backtest')", context);
 assert.ok(elements.get('backtestDatasetMeta').textContent.startsWith(String(rows.length - 1)));
+vm.runInContext('startBacktest()', context);
+assert.match(elements.get('backtestDatasetMeta').textContent, /502/);
+context.__selectedRows = rows;
+vm.runInContext('selectedData = __selectedRows;', context);
 
 context.Worker = class ThrowingWorker {
   constructor() { throw new Error('worker blocked'); }
@@ -162,7 +166,7 @@ context.Worker = class CapturingWorker {
   postMessage(message) { postedMessage = message; }
 };
 vm.runInContext('startBacktest()', context);
-assert.strictEqual(postedMessage.rows.length, rows.length - 1);
+assert.strictEqual(postedMessage.rows.length, 502);
 assert.deepStrictEqual(
   Array.from(postedMessage.windows),
   Array.from(LottoStrategyCore.BACKTEST_WINDOWS),

@@ -94,8 +94,10 @@ async function openAnalyzer(browser, baseUrl, initState) {
   const page = await context.newPage();
   page.on('dialog', dialog => { void dialog.accept(); });
   await page.route(/fonts\.googleapis\.com|cdn\.sheetjs\.com/, route => route.abort());
+  await page.route('**/NUMBERS.xlsx', route => route.fulfill({ status: 503, body: 'offline' }));
   await page.goto(`${baseUrl}/lotto_analyzer.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => typeof loadPinnedForms === 'function');
+  await page.waitForFunction(() => typeof loadPinnedForms === 'function' && !document.querySelector('#defaultDataBtn').disabled);
+  await page.evaluate(() => lottoPrizeLoadPromise);
   return { context, page };
 }
 

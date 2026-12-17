@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { openLearningHarness, openLearningAdvanced, configureLearningPage, routeLearningWorkbook } = require('./helpers/learning-browser');
+const { openLearningHarness, openLearningAdvanced, configureLearningPage, routeLearningWorkbook, holdNextWorkbook } = require('./helpers/learning-browser');
 const { buildLearningDraws, toLearningMatrix } = require('./fixtures/learning-fixture');
 const { buildSyntheticDraws } = require('./fixtures/backtest-fixture');
 const strategy = require('../lotto-strategy-core');
@@ -137,11 +137,14 @@ async function main() {
     await configureLearningPage(page);
     let draws = buildLearningDraws(700);
     const initialBytes = await routeLearningWorkbook(page, draws);
+    const releaseInitial = await holdNextWorkbook(page);
     await page.goto(h.baseUrl + '/lotto_analyzer.html');
     await openLearningAdvanced(page);
     await page.evaluate(() => lottoLearningReady);
     assert.equal(await page.locator('#results').isVisible(), false);
     assert.equal(await panel(page).isVisible(), true, 'Learning must remain accessible before legacy analysis');
+    releaseInitial();
+    await page.waitForFunction(() => lastAnalysis?.totalDraws === 700);
     let originalPins = pins();
     const backtestRows = buildSyntheticDraws(502);
     const cache = strategy.runWalkForwardBacktest(backtestRows);
@@ -152,6 +155,7 @@ async function main() {
     await page.reload();
     await openLearningAdvanced(page);
     await page.evaluate(() => lottoLearningReady);
+    await page.waitForFunction(() => lastAnalysis?.totalDraws === 700 && lottoLearningView.sourceState.status === 'ready');
     const normalizedPins = await page.evaluate(() => pinnedForms);
     for (const source of ['main', 'form2']) for (const mode of ['baseline', 'improved']) {
       assert.deepEqual(normalizedPins[source][mode].combinations, originalPins[source][mode].combinations);

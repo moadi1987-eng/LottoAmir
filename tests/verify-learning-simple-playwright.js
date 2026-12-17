@@ -125,7 +125,8 @@ async function verifyUserCycle(h) {
     let draws = buildLearningDraws(700); let prizes = { schemaVersion: 1, draws: {} };
     await configureLearningPage(page, { workbook: () => toLearningMatrix(draws), prizes: () => prizes });
     await page.goto(h.baseUrl + '/lotto_analyzer.html');
-    await page.waitForFunction(() => window.lottoLearningView?.stored);
+    await page.waitForFunction(() => lastAnalysis && window.lottoLearningView?.sourceState.status === 'ready');
+    assert.equal(await page.evaluate(() => lottoLearningView.stored.experiment), null);
     const panel = page.locator('#learningExperimentCard');
     const update = panel.locator('[data-learning-update]');
     await update.click();
@@ -138,8 +139,8 @@ async function verifyUserCycle(h) {
     prizes.draws[draw.drawNumber] = { drawNumber: draw.drawNumber, drawDate: draw.date.split('-').reverse().join('/'),
       sourceUrl: 'https://www.pais.co.il/Lotto/CurrentLotto.aspx?lotteryId=' + draw.drawNumber,
       regular: Object.fromEntries(['3', '3+strong', '4', '4+strong', '5', '5+strong', '6', '6+strong'].map(tier => [tier, { winnerCount: 1, prizeIls: 10 }])) };
-    await update.click();
-    await page.waitForFunction(() => lottoLearningView.stored.snapshots.at(-1).target === 3701 && !document.querySelector('[data-learning-update]').disabled, null, { timeout: 180000 });
+    await page.reload();
+    await page.waitForFunction(() => lottoLearningView?.stored?.snapshots.at(-1)?.target === 3701 && !document.querySelector('[data-learning-update]').disabled, null, { timeout: 180000 });
     const settled = await page.evaluate(() => lottoLearningView.stored);
     assert.deepEqual(settled.snapshots[0], first.snapshots[0]);
     assert.equal(settled.observations.length, 1);
