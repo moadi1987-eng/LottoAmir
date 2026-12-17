@@ -1,5 +1,6 @@
 'use strict';
 const assert = require('assert/strict');
+const assertPrizeStyle = require('./helpers/prize-style');
 const fs = require('fs');
 const path = require('path');
 const { openLearningHarness, openLearningAdvanced, configureLearningPage, holdNextWorkbook } = require('./helpers/learning-browser');
@@ -41,7 +42,7 @@ async function verifyFinalPresentation(h) {
     }
     change.prizes = [{ experimentId: experiment.id, target: 4000, checkedAt: '2026-09-22T12:00:00Z',
       drawDigest: await core.hashHistory([change.observations[0].draw]),
-      arms: { learner: winnings(25), legacy: winnings(0), random: winnings(null) } }];
+      arms: { learner: winnings(25), legacy: winnings(0), random: winnings(25) } }];
     const store = await LottoLearningStore.open(); await store.commit(0, change); await store.setPaused(1, true); store.close();
   });
   await configureLearningPage(page);
@@ -71,6 +72,10 @@ async function verifyFinalPresentation(h) {
   });
   await check('closed history shows per-arm known zero/unavailable totals without opening tables', async () => {
     const entry = panel(page).locator('[data-learning-history-target="4000"]');
+    await assertPrizeStyle(entry.locator('.learning-history-totals > span'), true);
+    await assertPrizeStyle(panel(page).locator('[data-learning-prize-total="learner"]'), true);
+    await assertPrizeStyle(panel(page).locator('[data-learning-prize-total="legacy"]'), false);
+    await assertPrizeStyle(panel(page).locator('[data-learning-result-total]'), false);
     const text = await entry.locator(':scope > summary').textContent();
     assert.match(text, /זכייה.*₪25/);
     assert.equal(await entry.getAttribute('open'), null);
@@ -84,9 +89,16 @@ async function verifyFinalPresentation(h) {
     await entry.locator(':scope > summary').click();
     await page.waitForFunction(() => document.querySelector('[data-learning-history-target="4000"]').querySelectorAll('table').length === 3);
     await page.evaluate(() => { window.firstHistoryTable = document.querySelector('[data-learning-history-target="4000"] table'); });
+    await assertPrizeStyle(entry.locator('table').first().locator('tbody tr:first-child td:last-child'), true);
+    await assertPrizeStyle(entry.locator('table').first().locator('tbody tr:last-child td:last-child'), false);
+    assert.equal(await entry.locator('tbody tr').first().evaluate(row => getComputedStyle(row).backgroundColor), 'rgba(0, 0, 0, 0)');
     await entry.locator(':scope > summary').click(); await entry.locator(':scope > summary').click();
     assert.equal(await page.evaluate(() => firstHistoryTable === document.querySelector('[data-learning-history-target="4000"] table')), true);
     await entry.locator('[data-learning-key="comparisons-4000"] > summary').click();
+    const random = entry.locator('[data-learning-key="comparisons-4000"] > details').filter({ has: page.locator('summary', { hasText: 'אקראי' }) });
+    await random.locator('summary').click();
+    await assertPrizeStyle(random.locator('p').filter({ hasText: 'סך ליעד: ₪25' }), true);
+    await assertPrizeStyle(random.locator('tbody tr:first-child td:last-child'), true);
     await entry.locator('[data-learning-key="technical-4000"] > summary').click();
     await page.evaluate(async () => { await lottoLearningController.pause(false); });
     assert.equal(await entry.getAttribute('open'), '');

@@ -22,6 +22,13 @@
     Object.entries(attrs).forEach(([key, value]) => element.setAttribute(key, value));
     return element;
   }
+  function prizeAmount(value, fallback = 'לא זמין') {
+    if (value == null) return node('bdi', fallback);
+    return node('bdi', money(value), { dir: 'ltr', ...(value > 0 ? { class: 'prize-won' } : {}) });
+  }
+  function prizeTotal(winnings, fallback) {
+    return prizeAmount(winnings?.status === 'available' ? winnings.totalPrizeIls : null, fallback);
+  }
   function mount(root, controller, { loadSource } = {}) {
     const reportAPI = runtime.LottoLearningReport;
     let view = controller ? controller.readView() : {};
@@ -238,8 +245,6 @@
         const tr = node('tr', null, active ? { 'data-learning-active-line': '' } : {});
         const result = score?.rows.find(item => item.comboNum === line.comboNum);
         const prize = winnings?.lines[index];
-        const amount = simple && winnings === undefined ? 'ממתין לתוצאה'
-          : !prize || prize.status === 'unavailable' ? (simple ? 'ממתין לנתוני פרסים' : 'לא זמין') : prize.status === 'no-prize' ? money(0) : money(prize.prizeIls);
         if (simple) {
           tr.append(node('td', line.comboNum));
           const numbers = node('td'); const balls = node('div', null, { class: 'learning-numbers', dir: 'rtl' });
@@ -249,13 +254,18 @@
           const strong = node('td'); strong.append(node('span', line.strong, { class: 'learning-number learning-strong' + (result?.strongMatch ? ' learning-hit' : '') }));
           tr.append(strong);
           if (score) tr.append(node('td', `${result?.regularMatches ?? '—'}/6${result?.strongMatch ? ' + חזק' : ''}`));
-          tr.append(node('td', amount, { class: 'learning-row-prize' }));
-          if (prize?.status === 'won') tr.classList.add('learning-winning-row');
-          body.append(tr); return;
+        } else {
+          [line.comboNum, line.numbers.join(', '), line.strong, line.strategy,
+            ...(score ? [result?.regularMatches ?? '—', result?.strongMatch ? 'כן' : 'לא'] : [])]
+            .forEach(text => tr.append(node('td', text)));
         }
-        [line.comboNum, line.numbers.join(', '), line.strong, line.strategy,
-          ...(score ? [result?.regularMatches ?? '—', result?.strongMatch ? 'כן' : 'לא'] : []),
-          ...(winnings !== undefined ? [amount] : [])].forEach(text => tr.append(node('td', text)));
+        if (simple || winnings !== undefined) {
+          const cell = node('td', null, { class: 'learning-row-prize' });
+          const amount = !prize || prize.status === 'unavailable' ? null : prize.status === 'no-prize' ? 0 : prize.prizeIls;
+          const fallback = winnings === undefined ? 'ממתין לתוצאה' : simple ? 'ממתין לנתוני פרסים' : 'לא זמין';
+          cell.append(prizeAmount(amount, fallback));
+          tr.append(cell);
+        }
         body.append(tr);
       });
       table.append(head, body); wrapper.append(table); return wrapper;
@@ -283,7 +293,11 @@
         const distinct = new Set(snapshot.arms[arm].map(line => line.numbers.slice().sort((a, b) => a - b).join(','))).size;
         const distinctLabel = node('p', `${label} — שישיות שונות: ${distinct} מתוך ${snapshot.arms[arm].length}`, { 'data-learning-distinct': arm });
         (simple && arm === 'learner' ? comparisons : target).append(distinctLabel);
-        if (observation && (!simple || arm !== 'learner')) target.append(node('p', 'סך ליעד: ' + (prize?.arms[arm]?.status === 'available' ? money(prize.arms[arm].totalPrizeIls) : 'לא זמין')));
+        if (observation && (!simple || arm !== 'learner')) {
+          const total = node('p', 'סך ליעד: ');
+          total.append(prizeTotal(prize?.arms[arm]));
+          target.append(total);
+        }
         target.append(lineTable(snapshot.arms[arm], observation?.scores?.[arm], observation ? prize?.arms[arm] || null : undefined, active && arm === 'learner', simple && arm === 'learner', observation?.draw));
         (simple && arm !== 'learner' ? comparisons : parent).append(target);
       });
@@ -304,9 +318,10 @@
           if (index) secondaryLine.append(document.createTextNode(' • '));
           secondaryLine.append(node('bdi', value, { dir: 'ltr' }));
         });
+        const total = node('p', 'סכום זכייה ידוע: ', { 'data-learning-prize-total': arm });
+        total.append(prizeAmount(prizes.knownPrizeIls), ` • יעדים חסרים: ${prizes.missingCount}`);
         card.append(node('h4', label), primary, secondaryLine,
-          node('p', `שורות עם חזק תואם: ${secondary.strongMatchCount}`),
-          node('p', `סכום זכייה ידוע: ${money(prizes.knownPrizeIls)} • יעדים חסרים: ${prizes.missingCount}`, { 'data-learning-prize-total': arm }));
+          node('p', `שורות עם חזק תואם: ${secondary.strongMatchCount}`), total);
         grid.append(card);
       });
       parent.append(grid);
@@ -359,7 +374,7 @@
           ...(!current || currentObservation ? { 'data-learning-saved': 'true', 'data-learning-snapshot-id': `${snapshot.experimentId}:${snapshot.target}` } : {}) });
         card.append(node('h3', `תוצאת הטופס האחרון — הגרלה #${latest.target}`), node('p', latest.draw.date));
         const total = node('p', null, { class: 'learning-result-total', 'data-learning-result-total': '' });
-        total.append(document.createTextNode('סכום זכייה: '), node('bdi', prize?.arms.learner?.status === 'available' ? money(prize.arms.learner.totalPrizeIls) : 'ממתין לנתוני פרסים'));
+        total.append('סכום זכייה: ', prizeTotal(prize?.arms.learner, 'ממתין לנתוני פרסים'));
         card.append(total, node('p', 'חישוב לטופס וירטואלי בלוטו רגיל — אינו אישור תשלום.'));
         if (latest.kind !== 'eligible') card.append(node('p', kindNames[latest.kind], { class: 'learning-draw-status' }));
         armTables(card, snapshot, latest, prize, false, true, state.experiment, state.decisions); live.append(card);
@@ -380,8 +395,7 @@
         Object.entries({ learner: 'זכייה' }).forEach(([arm, label]) => {
           const total = node('span', label + ': ');
           const winnings = prize?.arms[arm];
-          if (winnings?.status === 'available') total.append(node('bdi', money(winnings.totalPrizeIls), { dir: 'ltr' }));
-          else total.append(document.createTextNode(snapshot ? 'ממתין לנתוני פרסים' : 'אין טופס שמור'));
+          total.append(prizeTotal(winnings, snapshot ? 'ממתין לנתוני פרסים' : 'אין טופס שמור'));
           totals.append(total);
         });
         heading.append(totals); details.append(heading);

@@ -17,9 +17,9 @@
 .learning-strong { background: #5b3fa0; border: 1px solid #af94ff; }
 .learning-number.learning-hit { background: #176b56; border: 1px solid #4bdfb1; }
 .learning-result-card { border: 1px solid #358b79; border-radius: 12px; padding: 16px; margin-block: 24px; }
-.learning-result-total { color: #54e0b3; font-size: 1.35rem; font-weight: 700; }
-.learning-winning-row { background: #16352f; }
-.learning-row-prize { font-weight: 600; }
+.learning-result-total { font-size: 1.35rem; }
+/* Applied only to the amount, both in learning reports and in PIN cards. */
+.prize-won { color: #4ade80; font-weight: 800; white-space: nowrap; }
 .learning-draw-status, .learning-footnote { color: #b8c5dc; font-size: .9rem; }
 #learningExperimentCard [data-learning-saved] { max-inline-size: 1100px; margin-inline: auto; }
 #learningExperimentCard [data-learning-latest-result] { max-inline-size: 1100px; margin-inline: auto; }

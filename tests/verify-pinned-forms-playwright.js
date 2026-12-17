@@ -5,6 +5,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { chromium } = require('playwright');
+const assertPrizeStyle = require('./helpers/prize-style');
 
 const root = path.resolve(__dirname, '..');
 const outputDir = path.join(root, 'test-results');
@@ -37,6 +38,7 @@ function buildPrizeSchemaContractDocuments() {
 function contentType(filePath) {
   return ({
     '.html': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
     '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -397,6 +399,8 @@ async function verifyResponsiveGroups(browser, baseUrl, viewport, screenshotName
   const form2ImprovedCard = form2Group.locator('[data-pin-mode="improved"]');
   const pinCards = [baselineCard, improvedCard, form2BaselineCard, form2ImprovedCard];
   for (const [cardIndex, card] of pinCards.entries()) {
+    await assertPrizeStyle(card.locator('[data-pin-winnings="value"]'), false);
+    await assertPrizeStyle(card.locator('[data-pin-draw-label="#4002"] [data-pin-draw-prize]'), cardIndex === 0);
     const drawSummaries = await card.locator('details.future-draw').evaluateAll(draws =>
       draws.map(draw => ({
         label: draw.dataset.pinDrawLabel,
@@ -429,6 +433,7 @@ async function verifyResponsiveGroups(browser, baseUrl, viewport, screenshotName
       .locator('details.future-draw[data-pin-draw-label="#4002"] summary')
       .click();
     const after = await Promise.all(pinCards.map(readPinnedOpenDrawCardState));
+    await assertPrizeStyle(pinCards[targetIndex].locator('[data-pin-winnings="value"]'), targetIndex === 0);
     assert.notDeepStrictEqual(
       after[targetIndex],
       before[targetIndex],
@@ -622,6 +627,8 @@ async function verifyResponsiveGroups(browser, baseUrl, viewport, screenshotName
     '₪0 · לא חולק',
   );
   const sourceLink = olderNumberedDraw.locator('[data-pin-prize-source]');
+  await assertPrizeStyle(olderNumberedDraw.locator('[data-pin-line-prize]').first(), true);
+  await assertPrizeStyle(olderNumberedDraw.locator('[data-pin-line-prize]').nth(4), false);
   assert.strictEqual(
     await sourceLink.getAttribute('href'),
     'https://www.pais.co.il/Lotto/CurrentLotto.aspx?lotteryId=4002',
@@ -658,6 +665,7 @@ async function verifyResponsiveGroups(browser, baseUrl, viewport, screenshotName
     value: '—',
     meta: 'פתח הגרלה להצגת נתונים',
   });
+  await assertPrizeStyle(baselineCard.locator('[data-pin-winnings="value"]'), false);
   assert.strictEqual(
     (await olderNumberedDraw.locator('summary [data-pin-draw-prize]').textContent()).trim(),
     'זכייה: ₪89',
@@ -700,6 +708,8 @@ async function verifyResponsiveGroups(browser, baseUrl, viewport, screenshotName
     value: '₪89',
     meta: '3 קומבינציות זוכות',
   });
+  assert.strictEqual(await resetBaselineCard.locator('[data-pin-winnings-band]')
+    .evaluate(band => getComputedStyle(band).backgroundColor), 'rgba(0, 0, 0, 0)');
   const firstPrizeBox = await screenshotDraw.locator('[data-pin-line-prize]').first().boundingBox();
   assert.ok(
     firstPrizeBox

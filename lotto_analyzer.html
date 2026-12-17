@@ -10,8 +10,8 @@
     <script src="lotto-learning-store.js?v=20261217-overlap1"></script>
     <script src="lotto-learning-report.js"></script>
     <script src="lotto-learning-controller.js?v=20261217-overlap1"></script>
-    <script src="lotto-learning-ui.js?v=20261217-overlap1"></script>
-    <link rel="stylesheet" href="lotto-learning.css?v=20261106">
+    <script src="lotto-learning-ui.js?v=20261217-prizes1"></script>
+    <link rel="stylesheet" href="lotto-learning.css?v=20261217-prizes1">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&display=swap');
 
@@ -805,20 +805,16 @@
             gap: 12px;
             padding: 12px 14px;
             margin-bottom: 10px;
-            border: 1px solid rgba(16, 185, 129, 0.55);
+            border: 1px solid var(--border);
             border-radius: 6px;
-            background: rgba(16, 185, 129, 0.10);
         }
         .pinned-winnings-band > div:first-child { min-width: 0; }
         .pinned-winnings-label { color: var(--text-muted); font-size: 12px; }
-        .pinned-winnings-meta { color: #a7f3d0; font-size: 12px; margin-top: 3px; }
+        .pinned-winnings-meta { color: var(--text-muted); font-size: 12px; margin-top: 3px; }
         .pinned-winnings-value {
-            color: #34d399;
             font-size: 24px;
-            font-weight: 800;
             white-space: nowrap;
         }
-        .pinned-line-prize-won { color: #34d399; font-weight: 800; white-space: nowrap; }
         .pinned-line-prize-none,
         .pinned-line-prize-unavailable { color: var(--text-muted); white-space: nowrap; }
         .pinned-prize-source {
@@ -850,7 +846,7 @@
             font-weight: 700;
             list-style-position: inside;
         }
-        .pinned-draw-prize { white-space: nowrap; }
+        .pinned-draw-prize { white-space: nowrap; font-weight: normal; }
         .future-draw-body {
             border-top: 1px solid var(--border);
             padding: 12px;
@@ -2409,6 +2405,7 @@
             }
             return {
                 value: formatPrizeIls(winnings.totalPrizeIls),
+                won: winnings.totalPrizeIls > 0,
                 meta: winnings.winningCombinationCount === 0
                     ? 'אין קומבינציות זוכות'
                     : winnings.winningCombinationCount + ' קומבינציות זוכות'
@@ -2424,7 +2421,7 @@
                         <div class="pinned-winnings-label">זכייה בטופס</div>
                         <div class="pinned-winnings-meta" data-pin-winnings="meta">${escapeBacktestText(display.meta)}</div>
                     </div>
-                    <div class="pinned-winnings-value" data-pin-winnings="value">${escapeBacktestText(display.value)}</div>
+                    <div class="pinned-winnings-value${display.won ? ' prize-won' : ''}" data-pin-winnings="value">${escapeBacktestText(display.value)}</div>
                 </div>
             `;
         }
@@ -2482,7 +2479,10 @@
             );
             const value = card.querySelector('[data-pin-winnings="value"]');
             const meta = card.querySelector('[data-pin-winnings="meta"]');
-            if (value) value.textContent = display.value;
+            if (value) {
+                value.textContent = display.value;
+                value.classList.toggle('prize-won', Boolean(display.won));
+            }
             if (meta) meta.textContent = display.meta;
         }
 
@@ -2807,8 +2807,8 @@
             const score = item.score;
             const winnings = item.winnings || { status: 'unavailable', lines: [] };
             const winningsSummary = winnings.status === 'available'
-                ? formatPrizeIls(winnings.totalPrizeIls)
-                : 'לא זמין';
+                ? getPinnedWinningsDisplay(winnings, true)
+                : { value: 'לא זמין', won: false };
             const drawNumbers = (draw.numbers || []).filter(function(n) { return !isNaN(n) && n >= 1 && n <= 37; });
             const drawStrong = draw.strong;
             const drawNumberLabel = draw.drawNumber != null && draw.drawNumber !== '' ? 'הגרלה #' + draw.drawNumber : 'שורה ' + item.rowNumber;
@@ -2826,7 +2826,7 @@
                 if (line.status === 'not-distributed') {
                     return '<span class="pinned-line-prize-none">₪0 · לא חולק</span>';
                 }
-                return '<span class="pinned-line-prize-won">' + escapeBacktestText(formatPrizeIls(line.prizeIls)) + '</span>';
+                return '<bdi dir="ltr" class="prize-won">' + escapeBacktestText(formatPrizeIls(line.prizeIls)) + '</bdi>';
             }
 
             const presentationRows = score.results.map(function(result, rank) {
@@ -2891,7 +2891,7 @@
 
             return `
                 <details class="future-draw" ${renderPinnedDrawMetricAttributes(metrics)} ${renderPinnedWinningsAttributes(winnings)} ${shouldOpen ? 'open' : ''}>
-                    <summary>${drawNumberLabel}${dateLabel} • ${bestSummary} • סך רגילות: ${score.totalRegular} • חזק: ${score.totalStrong} • <span class="pinned-draw-prize" data-pin-draw-prize>זכייה: ${escapeBacktestText(winningsSummary)}</span></summary>
+                    <summary>${drawNumberLabel}${dateLabel} • ${bestSummary} • סך רגילות: ${score.totalRegular} • חזק: ${score.totalStrong} • <span class="pinned-draw-prize" data-pin-draw-prize>זכייה: <bdi${winningsSummary.won ? ' class="prize-won" dir="ltr"' : ''}>${escapeBacktestText(winningsSummary.value)}</bdi></span></summary>
                     <div class="future-draw-body">
                         <div class="future-draw-numbers">
                             <strong>מספרים:</strong>
