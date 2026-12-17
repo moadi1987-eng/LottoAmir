@@ -1454,6 +1454,7 @@
         let currentBacktestRunId = null;
         let analyzerWorkspaceMode = 'analysis';
         let analysisPhase = 'idle';
+        let analyzedRange = '';
         let analysisRevision = 0;
         let backtestAttempted = false;
         var comparisonFormSource = 'main';
@@ -2938,6 +2939,7 @@
             if (file) {
                 resetAnalysisRequest('staged');
                 selectedFileSource = beginLearningSource('manual');
+                restoreDefaultButton();
                 loadedExcelRows = null;
                 loadedExcelSource = null;
                 document.getElementById('fileName').textContent = `✓ ${file.name}`;
@@ -2955,11 +2957,8 @@
             scheduleComparisonLiveUpdate(0);
         });
 
-        document.getElementById('analyzeBtn').addEventListener('click', async function() {
+        document.getElementById('analyzeBtn').addEventListener('click', function() {
             const file = document.getElementById('fileInput').files[0];
-            const source = latestLearningSource;
-            await ensureDefaultPrizeData();
-            if (source !== latestLearningSource) return;
             if (loadedExcelRows) runAnalysisWithRows(loadedExcelRows, loadedExcelSource);
             else if (file) runAnalysisWithFile(file, selectedFileSource);
             else showError('אנא בחר קובץ תחילה');
@@ -2983,10 +2982,16 @@
             if (!latestLearningSource) loadDefaultNumbersFile({ autoAnalyze: true });
         }, { once: true });
 
+        function restoreDefaultButton() {
+            const btn = document.getElementById('defaultDataBtn');
+            btn.disabled = false;
+            if (btn.dataset.label) btn.textContent = btn.dataset.label;
+        }
+
         async function loadDefaultNumbersFile({ signal, waitForLearning = false, autoAnalyze = false } = {}) {
             resetAnalysisRequest('loading');
             const sourceRequest = beginLearningSource('canonical');
-            const prizes = ensureDefaultPrizeData();
+            ensureDefaultPrizeData();
             const btn = document.getElementById('defaultDataBtn');
             btn.dataset.label ||= btn.textContent;
             btn.disabled = true;
@@ -2996,6 +3001,7 @@
 
             try {
                 const response = await fetch(DEFAULT_NUMBERS_FILE, { cache: 'no-store', signal });
+                if (sourceRequest !== latestLearningSource) return;
                 if (!response.ok) {
                     throw new Error(`לא ניתן לטעון את ${DEFAULT_NUMBERS_FILE}`);
                 }
@@ -3016,10 +3022,6 @@
                 analysisPhase = 'staged';
                 if (autoAnalyze) {
                     await runAnalysisWithRows(data, sourceRequest, { automatic: true });
-                    // A slow or missing prize feed must not prevent analysis.
-                    prizes.then(() => {
-                        if (sourceRequest === latestLearningSource && analysisPhase === 'ready') renderPinnedFutureComparisons();
-                    });
                 } else syncBacktestWorkspace();
                 if (waitForLearning) await accepted;
                 return true;
@@ -3034,10 +3036,7 @@
                 syncBacktestWorkspace();
                 return false;
             } finally {
-                if (sourceRequest === latestLearningSource || latestLearningSource?.kind === 'manual') {
-                    btn.disabled = false;
-                    btn.textContent = btn.dataset.label;
-                }
+                if (sourceRequest === latestLearningSource) restoreDefaultButton();
             }
         }
         
@@ -3052,7 +3051,7 @@
             }, 500);
         }
         
-        async function runAnalysisWithFile(file, stagedSource) {
+        async function runAnalysisWithFile(file, stagedSource, options) {
             const request = stagedSource && stagedSource === latestLearningSource && stagedSource.kind === 'manual'
                 ? stagedSource : beginLearningSource('manual');
             return runAnalysisFromSource(async () => {
@@ -3062,7 +3061,7 @@
                     publishLearningSource(request, rows);
                     return rows;
                 } catch (error) { rejectLearningSource(request, error); throw error; }
-            });
+            }, options);
         }
 
         async function runAnalysisWithRows(rows, stagedSource, options) {
@@ -3076,6 +3075,7 @@
         async function runAnalysisFromSource(loadRows, { automatic = false } = {}) {
             resetAnalysisRequest('analyzing');
             const revision = analysisRevision;
+            const prizes = ensureDefaultPrizeData();
             document.getElementById('loading').style.display = 'block';
             document.getElementById('error').style.display = 'none';
             document.getElementById('results').style.display = 'none';
@@ -3087,6 +3087,10 @@
                 if (revision !== analysisRevision) return;
                 analysisPhase = success ? 'ready' : 'failed';
                 syncBacktestWorkspace();
+                // Prize availability never blocks a manual or automatic range change.
+                if (success && lottoPrizeLoadState === 'loading') prizes.then(() => {
+                    if (revision === analysisRevision) renderPinnedFutureComparisons();
+                });
             } catch (error) {
                 if (revision !== analysisRevision) return;
                 console.error('Error:', error);
@@ -3125,6 +3129,7 @@
 
             const analysis = await analyzeData(selectedData);
             if (revision !== analysisRevision) return false;
+            analyzedRange = rowSelection;
             lastAnalysis = analysis;
             baselineForms = {
                 main: cloneFormRows(analysis.combinations),
@@ -3464,6 +3469,10 @@
             document.getElementById('results').hidden = isBacktest;
             document.getElementById('learningExperimentCard').hidden = isBacktest;
             if (isBacktest) {
+                // A range may have been edited without explicitly pressing Analyze.
+                if (analysisPhase === 'ready' && analyzedRange !== document.getElementById('rowSelection').value.trim()) {
+                    startStagedAnalysis();
+                }
                 syncBacktestWorkspace();
                 window.scrollTo({ top: 0, behavior: 'auto' });
             }
@@ -3478,7 +3487,8 @@
             } else if (analysisPhase === 'ready') {
                 if (!currentBacktestResult) startBacktest();
             } else if (analysisPhase === 'staged') {
-                renderBacktestStatus('נבחר קובץ חדש. לחצו על הפעל בדיקה כדי לנתח אותו.');
+                if (loadedExcelRows && loadedExcelSource === latestLearningSource) startStagedAnalysis();
+                else renderBacktestStatus('נבחר קובץ חדש. לחצו על הפעל בדיקה כדי לנתח אותו.');
             } else if (analysisPhase === 'failed') {
                 renderBacktestStatus('טעינת הנתונים או הניתוח נכשלו. לחצו על הפעל בדיקה כדי לנסות שוב.');
             } else {
@@ -3628,13 +3638,17 @@
             setBacktestRunning(false);
         }
 
+        function startStagedAnalysis() {
+            const file = document.getElementById('fileInput').files[0];
+            if (loadedExcelRows) return runAnalysisWithRows(loadedExcelRows, loadedExcelSource, { automatic: true });
+            if (file) return runAnalysisWithFile(file, selectedFileSource, { automatic: true });
+            return loadDefaultNumbersFile({ autoAnalyze: true });
+        }
+
         function startBacktest() {
             if (currentBacktestRunId || analysisPhase === 'loading' || analysisPhase === 'analyzing') return;
             if (analysisPhase === 'staged' || analysisPhase === 'failed') {
-                const file = document.getElementById('fileInput').files[0];
-                if (loadedExcelRows) return runAnalysisWithRows(loadedExcelRows, loadedExcelSource, { automatic: true });
-                if (file) return runAnalysisWithFile(file, selectedFileSource);
-                return loadDefaultNumbersFile({ autoAnalyze: true });
+                return startStagedAnalysis();
             }
             backtestAttempted = true;
             const effectiveRows = getEffectiveBacktestRows();

@@ -68,14 +68,49 @@ async function main() {
     await page.waitForFunction(() => currentBacktestResult?.split.eligibleCount === 3);
     console.log('PASS standalone, cache reuse, changed draws, cancellation and explicit rerun');
 
+    // A pending prize fetch must not keep an older range eligible for Backtest.
+    let releasePrizes;
+    const prices = new Promise(resolve => { releasePrizes = resolve; });
+    await page.route('**/LOTTO_PRIZES.json', async route => {
+      await prices;
+      await route.fallback();
+    }, { times: 1 });
+    await page.reload();
+    await page.waitForFunction(() => lastAnalysis?.totalDraws === 503);
+    const stale = await page.evaluate(() => {
+      setRowSelection('1-502');
+      document.getElementById('analyzeBtn').click();
+      setAnalyzerWorkspace('backtest');
+      return currentBacktestResult?.split.eligibleCount ?? null;
+    });
+    try {
+      assert.equal(stale, null, 'Old cache must be invalidated before waiting for prizes');
+      await page.waitForFunction(() => lastAnalysis?.totalDraws === 502);
+      assert.equal(await page.evaluate(() => getEffectiveBacktestRows().length), 502);
+      assert.ok(await page.evaluate(() => currentBacktestRunId));
+      await page.evaluate(() => cancelBacktest('user'));
+    } finally { releasePrizes(); }
+    await page.evaluate(() => lottoPrizeLoadPromise);
+    assert.equal(await page.evaluate(() => currentBacktestRunId), null);
+    await page.evaluate(() => { setAnalyzerWorkspace('analysis'); setRowSelection(''); });
+    await page.evaluate(() => loadDefaultNumbersFile({ waitForLearning: true }));
+    await page.evaluate(() => setAnalyzerWorkspace('backtest'));
+    await page.waitForFunction(() => currentBacktestResult?.split.eligibleCount === 3, null, { timeout: 5000 });
+    await page.evaluate(() => { setAnalyzerWorkspace('analysis'); setRowSelection('1-501'); setAnalyzerWorkspace('backtest'); });
+    await page.waitForFunction(() => lastAnalysis?.totalDraws === 501);
+    assert.equal(await page.evaluate(() => currentBacktestResult), null);
+    assert.match(await page.locator('#backtestDatasetMeta').innerText(), /502/);
+    console.log('PASS slow prizes cannot override range/cancel and tracker refresh restores matching cache automatically');
+
     gate = new Promise(resolve => { release = resolve; });
     await page.reload();
     await page.locator('#fileInput').setInputFiles({ name: 'manual.xlsx', buffer: workbookBytes(matrix(501)),
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    assert.equal(await page.locator('#defaultDataBtn').isEnabled(), true, 'Manual takeover releases default control before late response');
     await page.locator('#analyzeBtn').click();
     await page.waitForFunction(() => lastAnalysis?.totalDraws === 501);
     release();
-    await page.waitForFunction(() => !document.getElementById('defaultDataBtn').disabled);
+    await page.waitForLoadState('networkidle');
     await page.evaluate(() => setAnalyzerWorkspace('backtest'));
     assert.match(await page.locator('#backtestDatasetMeta').innerText(), /502/);
     assert.equal(await page.evaluate(() => currentBacktestRunId), null);
