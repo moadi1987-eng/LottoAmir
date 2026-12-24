@@ -6,6 +6,7 @@ const http = require('http');
 const path = require('path');
 const { chromium } = require('playwright');
 const assertPrizeStyle = require('./helpers/prize-style');
+const { buildLearningDraws, toLearningMatrix } = require('./fixtures/learning-fixture');
 
 const root = path.resolve(__dirname, '..');
 const outputDir = path.join(root, 'test-results');
@@ -146,6 +147,143 @@ async function readPinnedOpenDrawCardState(card) {
     metrics: await readPinnedOpenDrawStats(card),
     winnings: await readPinnedWinnings(card),
   };
+}
+
+async function verifyManualPins(browser, baseUrl) {
+  const { page, context } = await openAnalyzer(browser, baseUrl);
+  const draws = buildLearningDraws(502).reverse();
+  draws[0].numbers = [5, 6, 7, 8, 9, 10]; // Lower holdout score on both improved forms.
+  const rows = toLearningMatrix(draws);
+  await page.evaluate(async ({ rows, slots }) => {
+    savePinnedForms(slots);
+    await runAnalysisWithRows(rows, null, { automatic: true });
+    startBacktest();
+  }, {
+    rows,
+    slots: {
+      version: 2,
+      main: { baseline: makePin('main', 'baseline', 1), improved: null },
+      form2: { baseline: makePin('form2', 'baseline', 15), improved: makePin('form2', 'improved', 22) },
+    },
+  });
+  await page.waitForFunction(() => currentBacktestResult && !currentBacktestRunId);
+  const { policies, currentForms } = await page.evaluate(() => currentBacktestResult);
+  const main = page.locator('#pinMainImprovedBtn');
+  const second = page.locator('#pinForm2ImprovedBtn');
+  const replace = page.locator('#pinnedForm2Status [data-pin-mode="improved"] [data-pin-action="replace"]');
+  for (const [source, button] of [['main', main], ['form2', second]]) {
+    assert.ok(policies[source].reasons.includes('score-regression'));
+    assert.equal(currentForms[source].length, 14);
+    assert.equal(await page.evaluate(key => canPinForm(key, 'improved'), source), false);
+    assert.ok(await button.isEnabled(), 'A current non-validated candidate must allow manual PIN');
+    assert.equal(await page.evaluate(key => canPinManually(key), source), true);
+    assert.match(await button.locator('..').innerText(), /ציון/);
+  }
+  assert.ok(await replace.isEnabled());
+
+  const rawPins = () => page.evaluate(() => localStorage.getItem('lottoPinnedFormsV2'));
+  const ticketRows = source => currentForms[source].map(({ comboNum, strategy, numbers, strong }) =>
+    ({ comboNum, strategy, numbers, strong }));
+  const prompts = [];
+  let answers = [];
+  page.removeAllListeners('dialog');
+  page.on('dialog', dialog => {
+    if (dialog.type() === 'confirm') {
+      prompts.push(dialog.message());
+      if (!answers.shift()) return dialog.dismiss();
+    }
+    return dialog.accept();
+  });
+  answers = [true];
+  await main.click();
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0], /ידני/);
+  const before = await rawPins();
+  const initial = JSON.parse(before);
+  assert.deepStrictEqual(initial.main.improved.combinations, ticketRows('main'));
+  assert.strictEqual(initial.main.improved.manual, true);
+
+  prompts.length = 0;
+  answers = [false];
+  await second.click();
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0], /ידני/);
+  assert.equal(await rawPins(), before);
+  prompts.length = 0;
+  answers = [true, false];
+  await replace.click();
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /ידני/);
+  assert.match(prompts[1], /להחליף/);
+  assert.equal(await rawPins(), before);
+
+  prompts.length = 0;
+  answers = [true, true];
+  await replace.click();
+  assert.equal(prompts.length, 2);
+  const saved = JSON.parse(await rawPins());
+  assert.deepStrictEqual(saved.main, initial.main);
+  assert.deepStrictEqual(saved.form2.baseline, initial.form2.baseline);
+  assert.deepStrictEqual(saved.form2.improved.combinations, ticketRows('form2'));
+  assert.strictEqual(saved.form2.improved.manual, true);
+  assert.strictEqual(saved.form2.improved.anchorDrawNumber, 3501);
+  assert.deepStrictEqual(await page.evaluate(() => activeFormModes), { main: 'baseline', form2: 'baseline' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !document.querySelector('#defaultDataBtn').disabled);
+  assert.deepStrictEqual(await page.evaluate(() => pinnedForms), saved);
+  assert.match(await page.locator('#pinnedForm2Status [data-pin-mode="improved"]').textContent(), /ידני/);
+  await page.evaluate(rows => runAnalysisWithRows(rows, null, { automatic: true }), rows);
+  assert.ok(await second.isEnabled(), 'Restored compatible cache must allow manual PIN');
+  await page.locator('#rowSelection').fill('1-500');
+  assert.ok(await second.isDisabled());
+  assert.ok(await replace.isDisabled());
+  await page.locator('#rowSelection').fill('');
+  assert.ok(await replace.isEnabled());
+
+  prompts.length = 0;
+  const blocked = await page.evaluate(() => {
+    const candidate = optimizedForms.form2;
+    const result = currentBacktestResult;
+    const check = () => !canPinManually('form2') && !pinForm('form2', 'improved');
+    const cases = {};
+    optimizedForms.form2 = null;
+    cases.missing = check();
+    optimizedForms.form2 = candidate.slice(0, 13);
+    cases.short = check();
+    optimizedForms.form2 = candidate.slice().reverse();
+    cases.changed = check();
+    optimizedForms.form2 = candidate;
+    currentBacktestResult = { ...result, currentForms: { ...result.currentForms, form2: null } };
+    cases.noResultRows = check();
+    const invalid = structuredClone(candidate);
+    invalid[0].strong = 8;
+    optimizedForms.form2 = invalid;
+    currentBacktestResult.currentForms.form2 = invalid;
+    cases.invalid = check();
+    invalid[0].strong = candidate[0].strong;
+    invalid.find(row => row.strong === 1).strong = true;
+    cases.malformedStrong = check();
+    optimizedForms.form2 = candidate;
+    currentBacktestResult = { ...result, fingerprint: 'old' };
+    cases.stale = check();
+    currentBacktestResult = result;
+    const holdoutCount = result.policies.form2.sampleCount;
+    result.policies.form2.sampleCount = 0;
+    cases.incomplete = check();
+    result.policies.form2.sampleCount = holdoutCount;
+    startBacktest();
+    cases.busy = check() && document.getElementById('pinForm2ImprovedBtn').disabled;
+    cancelBacktest('user');
+    resetAnalysisRequest('staged');
+    cases.newSource = check();
+    return cases;
+  });
+  for (const [name, rejected] of Object.entries(blocked)) assert.ok(rejected, name);
+  assert.ok(await second.isDisabled());
+  assert.ok(await replace.isDisabled());
+  assert.deepStrictEqual(prompts, []);
+  assert.deepStrictEqual(JSON.parse(await rawPins()), saved);
+  await context.close();
 }
 
 async function verifyResponsiveGroups(browser, baseUrl, viewport, screenshotName) {
@@ -741,6 +879,7 @@ async function verifyResponsiveGroups(browser, baseUrl, viewport, screenshotName
   try {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    await verifyManualPins(browser, baseUrl);
 
     const legacyMain = makePin('main', 'baseline', 1);
     const legacyForm2 = makePin('form2', 'baseline', 5);

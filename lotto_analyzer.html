@@ -667,6 +667,12 @@
             background: rgba(16, 185, 129, 0.10);
             color: var(--success);
         }
+        .manual-pin-warning {
+            color: var(--warning);
+            grid-column: 1 / -1;
+            font-size: 14px;
+            text-align: center;
+        }
         .pinned-status {
             display: grid;
             gap: 8px;
@@ -1288,7 +1294,8 @@
 
                     <div class="pin-toolbar" aria-label="קיבוע טופס ראשון">
                         <button type="button" class="pin-form-btn" id="pinMainBaselineBtn" onclick="pinForm('main', 'baseline')" disabled>📌 PIN בסיס</button>
-                        <button type="button" class="pin-form-btn pin-form-btn-improved" id="pinMainImprovedBtn" onclick="pinForm('main', 'improved')" disabled>📌 PIN משופר</button>
+                        <button type="button" class="pin-form-btn pin-form-btn-improved" id="pinMainImprovedBtn" aria-describedby="pinMainWarning" onclick="pinForm('main', 'improved')" disabled>📌 PIN משופר</button>
+                        <span class="manual-pin-warning" id="pinMainWarning" hidden></span>
                     </div>
                     <div class="pinned-status" id="pinnedMainStatus"></div>
 
@@ -1315,7 +1322,8 @@
                     </div>
                     <div class="pin-toolbar" aria-label="קיבוע טופס שני">
                         <button type="button" class="pin-form-btn" id="pinForm2BaselineBtn" onclick="pinForm('form2', 'baseline')" disabled>📌 PIN בסיס</button>
-                        <button type="button" class="pin-form-btn pin-form-btn-improved" id="pinForm2ImprovedBtn" onclick="pinForm('form2', 'improved')" disabled>📌 PIN משופר</button>
+                        <button type="button" class="pin-form-btn pin-form-btn-improved" id="pinForm2ImprovedBtn" aria-describedby="pinForm2Warning" onclick="pinForm('form2', 'improved')" disabled>📌 PIN משופר</button>
+                        <span class="manual-pin-warning" id="pinForm2Warning" hidden></span>
                     </div>
                     <div class="pinned-status" id="pinnedForm2Status"></div>
                     <div class="form-mode-control" id="form2FormMode" aria-label="מצב טופס שני">
@@ -1740,6 +1748,7 @@
                 mode: mode,
                 label: sourceMeta.label + ' - ' + modeMeta.label,
                 fullLabel: sourceMeta.fullLabel + ' - ' + modeMeta.label,
+                ...(mode === 'improved' && pin.manual === true ? { manual: true } : {}),
                 pinnedAt: pin.pinnedAt || new Date().toISOString(),
                 anchorDrawNumber: pin.anchorDrawNumber != null ? pin.anchorDrawNumber : null,
                 anchorDrawDate: pin.anchorDrawDate != null ? pin.anchorDrawDate : null,
@@ -2012,6 +2021,13 @@
             });
         }
 
+        function formatPinnedLabel(pin, full = false) {
+            const label = full ? pin.fullLabel || pin.label : pin.label;
+            return escapeBacktestText(label) + (pin.manual
+                ? ' <span class="manual-pin-warning">· ידני, לא מאומת</span>'
+                : '');
+        }
+
         function parseDrawDate(value) {
             if (value == null || value === '') return null;
             if (value instanceof Date) {
@@ -2081,10 +2097,40 @@
             const rows = getFormSet(source, mode);
             if (!rows || rows.length === 0) return false;
             if (mode === 'baseline') return true;
+            if (currentBacktestRunId || currentBacktestWorker) return false;
             const policy = currentBacktestResult && currentBacktestResult.policies
                 ? currentBacktestResult.policies[source]
                 : null;
             return Boolean(policy && policy.validated === true && optimizedForms[source]);
+        }
+
+        function canPinManually(source) {
+            if (!['main', 'form2'].includes(source) || !currentData?.length || !lastAnalysis) return false;
+            if (analysisPhase !== 'ready' || currentBacktestRunId || currentBacktestWorker) return false;
+            if (analyzedRange !== document.getElementById('rowSelection').value.trim()) return false;
+            const result = currentBacktestResult;
+            const policy = result?.policies?.[source];
+            if (policy?.validated !== false || !policy.sampleCount
+                || policy.sampleCount !== result.split?.holdoutCount) return false;
+            const candidate = result.currentForms?.[source];
+            // The displayed improved rows must still be the exact offer from this result.
+            // getFormSet intentionally falls back to baseline for display, never for manual PIN.
+            return Array.isArray(candidate) && candidate.length === 14
+                && candidate.every(row => Number.isInteger(row?.strong)
+                    && Array.isArray(row.numbers) && row.numbers.every(Number.isInteger))
+                && Array.isArray(optimizedForms[source])
+                && JSON.stringify(optimizedForms[source]) === JSON.stringify(candidate)
+                && isCompatibleBacktestResult(result, getEffectiveBacktestRows());
+        }
+
+        function manualPinWarning(source) {
+            const reasons = currentBacktestResult.policies[source].reasons;
+            const checks = [];
+            if (reasons.includes('score-regression')) checks.push('הציון נמוך מהבסיס');
+            if (reasons.includes('three-plus-regression')) checks.push('שיעור הפגיעות של 3 ומעלה ירד');
+            if (reasons.includes('selection-failure')) checks.push('בחירת השורות נכשלה בחלק מהבדיקות');
+            return 'PIN ידני בלבד · הטופס לא אומת בבדיקה ההיסטורית'
+                + (checks.length ? ': ' + checks.join(', ') : '') + '.';
         }
 
         function pinForm(source, mode) {
@@ -2095,13 +2141,13 @@
                 alert('הרץ ניתוח קודם כדי לקבע את הקומבינציות.');
                 return false;
             }
-            if (mode === 'improved' && !canPinForm(source, mode)) {
-                alert('יש להריץ Backtest מאומת עבור הטופס הזה לפני קיבוע טופס משופר.');
+            const manual = mode === 'improved' && canPinManually(source);
+            if (!manual && !canPinForm(source, mode)) {
+                alert('אין טופס זמין לקיבוע. לטופס משופר נדרשת בדיקה היסטורית עדכנית ו־14 שורות תקינות.');
                 return false;
             }
-            const combinations = getFormSet(source, mode);
-            if (!combinations || combinations.length === 0) {
-                alert('אין קומבינציות לקיבוע בטופס הזה.');
+            const combinations = mode === 'improved' ? optimizedForms[source] : baselineForms[source];
+            if (manual && !confirm(manualPinWarning(source) + '\nלקבע בכל זאת את ' + sourceMeta.label + ' המשופר למעקב?')) {
                 return false;
             }
             const existingPin = getPinnedForm(source, mode);
@@ -2115,6 +2161,7 @@
                 mode: mode,
                 label: sourceMeta.label + ' - ' + modeMeta.label,
                 fullLabel: sourceMeta.fullLabel + ' - ' + modeMeta.label,
+                ...(manual ? { manual: true } : {}),
                 pinnedAt: new Date().toISOString(),
                 anchorDrawNumber: anchor.anchorDrawNumber,
                 anchorDrawDate: anchor.anchorDrawDate,
@@ -2166,27 +2213,32 @@
             return true;
         }
 
-        function updatePinActionState(source) {
+        function updatePinActionState(source, manual) {
             const prefix = source === 'form2' ? 'pinForm2' : 'pinMain';
             const baselineButton = document.getElementById(prefix + 'BaselineBtn');
             const improvedButton = document.getElementById(prefix + 'ImprovedBtn');
             if (baselineButton) baselineButton.disabled = !canPinForm(source, 'baseline');
             if (improvedButton) {
-                improvedButton.disabled = !canPinForm(source, 'improved');
+                const warning = document.getElementById(prefix + 'Warning');
+                warning.hidden = !manual;
+                warning.textContent = manual ? manualPinWarning(source) : '';
+                improvedButton.classList.toggle('pin-form-btn-improved', !manual);
+                improvedButton.disabled = !manual && !canPinForm(source, 'improved');
                 improvedButton.title = improvedButton.disabled
-                    ? 'זמין לאחר Backtest מאומת עבור הטופס הזה'
-                    : 'קבע את הקומבינציות המשופרות הנוכחיות';
+                    ? 'זמין לאחר בדיקה היסטורית עדכנית עם 14 שורות משופרות'
+                    : warning.textContent || 'קבע את הקומבינציות המשופרות הנוכחיות';
             }
         }
 
         function renderPinnedFormStatus() {
-            renderPinnedStatusForSource('main', 'pinnedMainStatus');
-            renderPinnedStatusForSource('form2', 'pinnedForm2Status');
-            updatePinActionState('main');
-            updatePinActionState('form2');
+            for (const source of ['main', 'form2']) {
+                const manual = canPinManually(source);
+                updatePinActionState(source, manual);
+                renderPinnedStatusForSource(source, source === 'main' ? 'pinnedMainStatus' : 'pinnedForm2Status', manual);
+            }
         }
 
-        function renderPinnedStatusForSource(source, elementId) {
+        function renderPinnedStatusForSource(source, elementId, manual) {
             const element = document.getElementById(elementId);
             if (!element) return;
             element.innerHTML = ['baseline', 'improved'].map(function(mode) {
@@ -2200,13 +2252,13 @@
                         </div>
                     `;
                 }
-                const replaceDisabled = canPinForm(source, mode)
+                const replaceDisabled = canPinForm(source, mode) || (mode === 'improved' && manual)
                     ? ''
                     : ' disabled aria-disabled="true"';
                 return `
                     <div class="pinned-status-main" data-pin-source="${source}" data-pin-mode="${mode}">
                         <div>
-                            <div class="pinned-status-title">📌 ${escapeBacktestText(pin.label)}</div>
+                            <div class="pinned-status-title">📌 ${formatPinnedLabel(pin)}</div>
                             <div class="pinned-status-meta">
                                 קובע: ${formatPinnedDate(pin.pinnedAt)}<br>
                                 עוגן: ${buildAnchorLabel(pin)} • ${pin.combinations.length} קומבינציות
@@ -2739,7 +2791,7 @@
                 return `
                     <div class="pinned-future-source" data-pin-mode="${pin.mode}">
                         <div class="pinned-future-title">
-                            <span>📌 ${escapeBacktestText(pin.fullLabel || pin.label)}</span>
+                            <span>📌 ${formatPinnedLabel(pin, true)}</span>
                             <span style="color: var(--text-muted); font-size: 12px;">${formatPinnedDate(pin.pinnedAt)}</span>
                         </div>
                         <div class="info-note" style="margin-bottom:0;">טען קובץ הגרלות ולחץ נתח כדי להשוות את ה-PIN מול הגרלות עתידיות.</div>
@@ -2768,7 +2820,7 @@
                 return `
                     <div class="pinned-future-source" data-pin-mode="${pin.mode}">
                         <div class="pinned-future-title">
-                            <span>📌 ${escapeBacktestText(pin.fullLabel || pin.label)}</span>
+                            <span>📌 ${formatPinnedLabel(pin, true)}</span>
                             <span style="color: var(--text-muted); font-size: 12px;">${formatPinnedDate(pin.pinnedAt)}</span>
                         </div>
                         <div class="pinned-status-meta" style="margin-bottom: 8px;">עוגן: ${buildAnchorLabel(pin)}</div>
@@ -2792,7 +2844,7 @@
             return `
                 <div class="pinned-future-source" data-pin-mode="${pin.mode}">
                     <div class="pinned-future-title">
-                        <span>📌 ${escapeBacktestText(pin.fullLabel || pin.label)}</span>
+                        <span>📌 ${formatPinnedLabel(pin, true)}</span>
                         <span style="color: var(--text-muted); font-size: 12px;">${formatPinnedDate(pin.pinnedAt)}</span>
                     </div>
                     <div class="pinned-status-meta" style="margin-bottom: 10px;">עוגן: ${buildAnchorLabel(pin)} • נמצאו ${futureRows.length} הגרלות עתידיות</div>
@@ -2948,6 +3000,7 @@
         });
 
         document.getElementById('defaultDataBtn').addEventListener('click', loadDefaultNumbersFile);
+        document.getElementById('rowSelection').addEventListener('input', renderPinnedFormStatus);
         document.getElementById('pinnedFutureContent')
             .addEventListener('toggle', handlePinnedFutureToggle, true);
         document.getElementById('pinnedFutureContent')
@@ -2968,8 +3021,8 @@
             analysisRevision++;
             analysisPhase = phase;
             backtestAttempted = false;
-            cancelBacktest('dataset-changed');
             currentBacktestResult = null;
+            cancelBacktest('dataset-changed');
             document.getElementById('loading').style.display = 'none';
             for (const panel of document.querySelectorAll('.backtest-panel')) panel.replaceChildren();
             showBacktestPanel('backtestSummaryPanel');
@@ -3043,6 +3096,7 @@
         // פונקציה לבחירה מהירה של טווח שורות
         function setRowSelection(value) {
             document.getElementById('rowSelection').value = value;
+            renderPinnedFormStatus();
             // הדגש את השדה כדי שהמשתמש יראה את השינוי
             const input = document.getElementById('rowSelection');
             input.style.boxShadow = '0 0 10px rgba(39, 174, 96, 0.5)';
@@ -3086,6 +3140,7 @@
                 const success = await processAnalysisRows(data, revision, automatic);
                 if (revision !== analysisRevision) return;
                 analysisPhase = success ? 'ready' : 'failed';
+                renderPinnedFormStatus();
                 syncBacktestWorkspace();
                 // Prize availability never blocks a manual or automatic range change.
                 if (success && lottoPrizeLoadState === 'loading') prizes.then(() => {
@@ -3157,7 +3212,6 @@
             document.getElementById('rowRangeInfo').textContent = `(טווח: 1-${currentData.length} מהקובץ המקורי)`;
             document.getElementById('comparisonRowInput').max = currentData.length;
             updateComparison({ silent: automatic, scroll: !automatic });
-            renderPinnedFormStatus();
             renderPinnedFutureComparisons();
             return true;
         }
@@ -3497,6 +3551,7 @@
         }
 
         function setBacktestRunning(isRunning) {
+            renderPinnedFormStatus();
             document.getElementById('backtestRunBtn').hidden = isRunning;
             document.getElementById('backtestCancelBtn').hidden = !isRunning;
             document.getElementById('backtestProgress').hidden = !isRunning;
