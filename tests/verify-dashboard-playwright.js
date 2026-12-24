@@ -29,6 +29,45 @@ const rawPinsBefore = JSON.stringify({ version: 2,
     improved: pin('form2', 'improved', { drawNumber: 2500, date: '2019-03-01' }, 1) },
 });
 
+// Build a real, report-validated view without committing an experiment into the user's store.
+async function showLearner(analyzer, scenario) {
+  await analyzer.evaluate(async ({ scenario, draw, following, lines }) => {
+    const core = LottoLearningCore;
+    const view = lottoLearningController.readView();
+    if (scenario === 'readonly') {
+      view.stored.compatibility = 'readonly';
+      publishLearningView(view);
+      return;
+    }
+    if (scenario === 'mismatch') draw.numbers[5] = 37;
+    if (scenario === 'rollback') view.error = { code: 'SOURCE_ROLLBACK' };
+    const experimentId = 'dashboard-fixture';
+    const versions = { protocolVersion: core.PROTOCOL_VERSION, coreVersion: core.CORE_VERSION, seedHex: '1'.repeat(32) };
+    const source = { kind: 'canonical', url: 'NUMBERS.xlsx', fetchedAt: '2025-05-01T07:00:00Z', generation: 1, digest: 'a'.repeat(64) };
+    const shared = { ...versions, experimentId, window: 500, source };
+    const arms = () => ({ learner: structuredClone(lines), legacy: structuredClone(lines), random: structuredClone(lines) });
+    const snapshots = [3119, 3121].map(target => ({ ...structuredClone(shared), target, anchor: target - 1, arms: arms(),
+      createdAt: target === 3119 ? '2025-05-01T08:00:00Z' : '2025-05-04T08:00:00Z' }));
+    const scores = Object.fromEntries(Object.entries(snapshots[0].arms).map(([arm, rows]) => [arm, core.scoreArm(rows, draw)]));
+    const prices = { draws: scenario === 'unavailable' ? {} : { 3119: {
+      drawDate: '01/05/2025', sourceUrl: 'https://www.pais.co.il/Lotto/CurrentLotto.aspx?lotteryId=3119',
+      regular: { '3': { winnerCount: 4, prizeIls: 16 } },
+    } } };
+    const prizeArms = Object.fromEntries(Object.entries(snapshots[0].arms).map(([arm, rows]) => [arm, calculateLearningDrawWinnings(rows, draw, prices)]));
+    const stored = { ...view.stored, revision: lottoLearningView.stored.revision + 1, snapshots,
+      experiment: { id: experimentId, ...versions, originAnchor: 3118, lastProcessedDraw: 3120, status: scenario === 'conflict' ? 'conflict' : 'paused',
+        sourceCutoff: 3120, sourceDigest: source.digest },
+      decisions: [{ cutoff: 3118, window: 500, counts: { 100: 0, 200: 0, 500: 0 } }],
+      observations: [{ experimentId, target: 3119, draw, kind: 'same-day-or-late', scores },
+        { experimentId, target: 3120, draw: following, kind: 'missing', scores: null }],
+      prizes: scenario === 'pending' ? [] : [{ experimentId, target: 3119, checkedAt: '2025-05-04T08:00:00Z',
+        drawDigest: await core.hashHistory([draw]), arms: prizeArms }],
+    };
+    publishLearningView({ ...view, stored, report: LottoLearningReport.summarizeExperiment(stored) });
+  }, { scenario, draw: draws[1], following: draws[0], lines: pin('main', 'baseline', draws[2], 1).combinations
+    .map((row, i) => i ? row : { ...row, numbers: [8, 9, 10, 20, 21, 22] }) });
+}
+
 async function main() {
   fs.mkdirSync('test-results', { recursive: true });
   const h = await openLearningHarness();
@@ -36,6 +75,8 @@ async function main() {
   const errors = [];
   page.on('pageerror', err => errors.push(err.message));
   page.on('dialog', dialog => dialog.accept());
+  // Keep Chromium file chooser interception active between the two keyboard actions.
+  page.on('filechooser', () => {});
   const { workbookBytes } = await configureLearningPage(page, {
     workbook: () => toLearningMatrix(draws), prizes: () => prizes,
   });
@@ -121,11 +162,7 @@ async function main() {
     assert.equal(await rawPins(), rawPinsBefore);
     console.log('PASS five keyboard routes, isolated workspaces and 1440/390 bounds');
 
-    await analyzer.evaluate(() => publishLearningView({ ...lottoLearningView, stored: {
-      experiment: { status: 'paused' }, snapshots: [{ target: 3119, anchor: 3118 }, { target: 3121, anchor: 3120 }],
-      observations: [{ target: 3119, draw: { drawNumber: 3119, date: '2025-05-01' }, kind: 'same-day-or-late' }],
-      prizes: [{ target: 3119, arms: { learner: { status: 'available', totalPrizeIls: 16 } } }],
-    } }));
+    await showLearner(analyzer, 'available');
     const learner = home.locator('[data-learner]');
     await learner.getByText('₪16', { exact: true }).waitFor();
     assert.match(await learner.innerText(), /3119/);
@@ -143,7 +180,28 @@ async function main() {
     assert.match(await first.innerText(), /₪84/);
     assert.doesNotMatch(await first.innerText(), /50%/);
     await fold('expand').click();
+    await showLearner(analyzer, 'pending');
+    assert.match(await learner.innerText(), /ממתין לנתוני פרסים/);
+    await showLearner(analyzer, 'unavailable');
+    assert.match(await learner.innerText(), /לא זמי/);
+    assert.doesNotMatch(await learner.innerText(), /ממתין לנתוני פרסים|₪/);
+    for (const scenario of ['mismatch', 'rollback', 'conflict', 'readonly']) {
+      await showLearner(analyzer, scenario);
+      assert.doesNotMatch(await learner.innerText(), /₪|טרם נוצר/, scenario);
+      assert.match(await learner.innerText(), /סתירה|לא זמי|לקריאה בלבד/, scenario);
+      assert.match(await first.innerText(), /₪84/);
+    }
+    console.log('PASS learner pending, unavailable, mismatched draw, rollback, conflict and readonly storage');
     await page.locator('#navAnalyzerBtn').click();
+    for (const [name, id, key] of [['בחירת קובץ ידני', 'fileInput', 'Enter'], ['טען ובדוק מול הגרלה', 'loadAnalysisInput', 'Space']]) {
+      const trigger = analyzer.getByText(name, { exact: true });
+      await trigger.focus();
+      assert.ok(await trigger.evaluate(el => document.activeElement === el && el.tabIndex >= 0), name + ' must be keyboard accessible');
+      const [picker] = await Promise.all([page.waitForEvent('filechooser', { timeout: 6000 }), page.keyboard.press(key)]);
+      assert.equal(await picker.element().getAttribute('id'), id);
+      await picker.setFiles([]);
+    }
+    console.log('PASS keyboard activation opens workbook and comparison file choosers');
     await analyzer.locator('#fileInput').setInputFiles({ name: 'manual.xlsx', buffer: workbookBytes(toLearningMatrix(draws.slice(1))) });
     await analyzer.locator('#analyzeBtn').click();
     await analyzer.waitForFunction(() => analysisPhase === 'ready');
@@ -156,6 +214,20 @@ async function main() {
     await analyzer.evaluate(() => document.getElementById('analyzeBtn').click());
     await home.getByText('₪84', { exact: true }).waitFor();
     console.log('PASS separate dated learner, manual source and staged canonical refresh');
+
+    for (const badRow of ['3oops', 'extra column']) {
+      const rows = toLearningMatrix(draws);
+      if (badRow === '3oops') rows[0][4] = badRow;
+      else rows[0].push(123);
+      await page.route('**/NUMBERS.xlsx', route => route.fulfill({ body: workbookBytes(rows) }), { times: 1 });
+      await analyzer.evaluate(() => loadDefaultNumbersFile({ autoAnalyze: true, waitForLearning: true }));
+      assert.equal(await analyzer.evaluate(() => lottoLearningView.sourceState.status), 'error');
+      assert.equal(await home.locator('[data-ball]').count(), 0, 'Invalid raw draw must not become official: ' + badRow);
+      assert.doesNotMatch(await home.innerText(), /₪|%/);
+      assert.match(await home.innerText(), /לא זמי/);
+      assert.equal(await rawPins(), rawPinsBefore);
+    }
+    console.log('PASS malformed numeric cells and extra columns cannot create official results');
 
     const release = await holdNextWorkbook(page);
     await page.reload();
@@ -183,6 +255,14 @@ async function main() {
     assert.equal(await rawPins(), rawPinsBefore);
     assert.deepEqual(errors, []);
     console.log('PASS missing sources, reload, PIN availability and immutable saved tickets');
+    await page.route('**/NUMBERS.xlsx', route => route.fulfill({ body: workbookBytes(toLearningMatrix(draws)) }));
+    await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: null }));
+    await page.reload();
+    await home.locator('[data-ball="strong"]').waitFor();
+    await page.frames().find(f => f.url().includes('lotto_analyzer')).waitForFunction(() => lottoLearningView?.error);
+    assert.match(await learner.innerText(), /לא זמי|אינו זמין/);
+    assert.doesNotMatch(await learner.innerText(), /טרם נוצר/);
+    console.log('PASS blocked IndexedDB does not turn into an empty learner or hide the canonical draw');
     await page.addInitScript(() => Object.defineProperty(window, 'localStorage', {
       get() { throw new Error('Storage disabled'); },
     }));

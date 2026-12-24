@@ -1100,7 +1100,7 @@
                 <h2>נתונים לניתוח</h2>
                 <div class="file-input-wrapper">
                     <input type="file" id="fileInput" accept=".xlsx,.xls">
-                    <label for="fileInput" class="file-input-label">בחירת קובץ ידני</label>
+                    <button type="button" class="file-input-label" onclick="document.getElementById('fileInput').click()">בחירת קובץ ידני</button>
                     <button type="button" id="defaultDataBtn" class="file-input-label">טעינת NUMBERS.xlsx</button>
                 </div>
                 <div id="fileName" style="color: var(--text-muted); margin-top: 10px; font-weight: 600; font-size: 13px;"></div>
@@ -1167,7 +1167,7 @@
                         <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 12px;">שמור את 14 הקומבינציות שבחרת, ואחר כך טען אותן (בתאריך מאוחר יותר) כדי לבדוק כמה מספרים פגעת בהגרלה האחרונה או בכל שורה שתבחר.</p>
                         <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
                             <button type="button" class="btn btn-success" onclick="saveCombosOnly()" id="saveCombosBtn" disabled>שמור 14 קומבינציות</button>
-                            <label for="loadAnalysisInput" class="btn btn-primary" style="margin: 0; display: inline-block;">טען ובדוק מול הגרלה</label>
+                            <button type="button" class="btn btn-primary" onclick="document.getElementById('loadAnalysisInput').click()">טען ובדוק מול הגרלה</button>
                             <input type="file" id="loadAnalysisInput" accept=".json,application/json" style="display: none;" onchange="loadAnalysisForCompare(event)">
                         </div>
                     </div>
@@ -2705,18 +2705,44 @@
                 status: winnings?.status || (lottoPrizeLoadState === 'loading' ? 'loading' : 'unavailable') };
         }
 
-        function dashboardLearner() {
+        function dashboardLearner(history) {
             // Only the current experiment, never a preview/import, replay or archived result.
-            const state = window.lottoLearningView?.stored;
-            if (!state?.experiment) return null;
+            const view = window.lottoLearningView;
+            const state = view?.stored;
+            const code = view?.error?.code || '';
+            if (state?.compatibility === 'readonly') return { status: 'readonly' };
+            if (/^(STORAGE_|INCOMPATIBLE_STORE)/.test(code) || (!state && code)) return { status: 'unavailable' };
+            if (!state) return { status: 'loading' };
+            if (!state.experiment) return null;
+            if (state.experiment.status === 'conflict' || ['SOURCE_ROLLBACK', 'SOURCE_CONFLICT', 'EXPERIMENT_CONFLICT'].includes(code)
+                || state.experiment.lastProcessedDraw > history.at(-1).drawNumber) return { status: 'conflict' };
             const latest = state.observations.slice().reverse().find(item =>
                 state.snapshots.some(s => s.target === item.target));
+            if (latest) {
+                const draw = history.find(row => row.drawNumber === latest.target);
+                if (!draw || latest.kind === 'conflict' || latest.draw.drawNumber !== draw.drawNumber
+                    || latest.draw.date !== draw.date || latest.draw.strong !== draw.strong
+                    || draw.numbers.some((number, index) => number !== latest.draw.numbers[index])) {
+                    return { status: 'conflict' };
+                }
+            }
             const prize = state.prizes.find(item => item.target === latest?.target)?.arms.learner;
             const current = state.snapshots.at(-1)?.target;
             const next = state.observations.some(item => item.target === current) ? null : current;
             return { status: state.experiment.status, next,
                 target: latest?.target, date: latest?.draw.date, kind: latest?.kind,
+                prizeStatus: prize?.status || (code === 'PRIZE_REFRESH_FAILED' ? 'unavailable' : 'pending'),
                 amount: prize?.status === 'available' ? prize.totalPrizeIls : null };
+        }
+
+        function dashboardHistory() {
+            // Validate the original nine cells before the legacy analyzer's parseInt coercion.
+            // readExcelArrayBuffer already filters blank rows, as does controller.rawHistory.
+            const draws = loadedExcelRows.map(row => {
+                if (!Array.isArray(row) || row.length !== 9) throw new Error('UNSUPPORTED_SOURCE');
+                return { drawNumber: row[0], date: row[1], numbers: row.slice(2, 8), strong: row[8] };
+            });
+            return LottoLearningCore.validateHistory(draws).rows;
         }
 
         function getDashboardSnapshot() {
@@ -2724,14 +2750,15 @@
             const request = latestLearningSource;
             let status = request?.kind === 'manual' ? 'manual' : request?.error ? 'unavailable'
                 : request && request === loadedExcelSource && analysisPhase === 'staged' ? 'staged' : 'loading';
-            let latest = null;
+            let history = [];
             if (request?.kind === 'canonical' && request === loadedExcelSource && request === analyzedSource) {
-                try { latest = LottoLearningCore.validateHistory(currentData).rows.at(-1); }
+                try { history = dashboardHistory(); }
                 catch (_) { /* Invalid or incomplete source: don't present official results. */ }
-                status = latest ? 'ready' : 'unavailable';
+                status = history.length ? 'ready' : 'unavailable';
             }
+            const latest = history.at(-1) || null;
             return { status, latest, pins: listPinnedForms().map(pin => dashboardPin(pin, latest)),
-                learner: latest ? dashboardLearner() : null };
+                learner: latest ? dashboardLearner(history) : null };
         }
 
         function renderPinnedFutureComparisons() {

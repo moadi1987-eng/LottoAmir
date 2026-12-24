@@ -84,11 +84,12 @@ function renderDashboard(snapshot = {}) {
         append(panel, 'p', 'מעקב נפרד אחרי טופס וירטואלי שמתעדכן בכל הגרלה. הטופס נשמר בדפדפן הזה.');
         return;
     }
-    const labels = { paused: 'יצירת טפסים מושהית', active: 'מעקב פעיל', conflict: 'סתירה בנתונים' };
+    const labels = { paused: 'יצירת טפסים מושהית', active: 'מעקב פעיל', conflict: 'סתירה בנתוני ההגרלות · לא מוצגת זכייה',
+        loading: 'טוען את נתוני הטופס…', readonly: 'נתוני הטופס לקריאה בלבד', unavailable: 'נתוני הטופס לא זמינים כרגע' };
     append(panel, 'p', labels[learner.status], learner.status === 'active' ? '' : 'notice');
     if (learner.target) {
         append(panel, 'h3', 'הגרלה #' + learner.target + ' · ' + date(learner.date));
-        amount(panel, learner.amount, 'ממתין לנתוני פרסים');
+        amount(panel, learner.amount, learner.prizeStatus === 'pending' ? 'ממתין לנתוני פרסים' : 'נתוני פרסים לא זמינים');
         if (learner.kind !== 'eligible') append(panel, 'p', learner.kind === 'same-day-or-late'
             ? 'באותו יום או מאוחר · לא נכלל' : 'לא נכלל בחישוב', 'notice');
     }
