@@ -2574,8 +2574,10 @@
             const local = card.querySelector('.lotto-panel-summary');
             local.replaceChildren(drawLabel, value.cloneNode(true));
             const parent = document.getElementById('pinnedFoldedPrizes');
-            parent.querySelector('[data-slot="' + source + '-' + card.dataset.pinMode + '"]')
-                .replaceChildren(label + ' • ' + drawLabel, value.cloneNode(true));
+            const slot = parent.querySelector('[data-slot="' + source + '-' + card.dataset.pinMode + '"]');
+            slot.replaceChildren(label + ' • ' + drawLabel, value.cloneNode(true));
+            const warning = card.querySelector('.pinned-future-title .manual-pin-warning');
+            if (warning) slot.append(' ', warning.cloneNode(true));
         }
 
         function readPinnedRowSortValue(row, key) {

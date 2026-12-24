@@ -8,6 +8,14 @@ const groupButton = (page, group, action) =>
 const toggle = panel => panel.locator(':scope > .lotto-panel-heading > button[aria-expanded]');
 const readPins = page => page.evaluate(() => localStorage.getItem('lottoPinnedFormsV2'));
 
+async function assertAmberWarning(panel, text, amount) {
+  const warning = panel.getByText(text).filter({ visible: true });
+  assert.equal(await warning.count(), 1, 'A folded prize must retain its visible warning: ' + text);
+  assert.equal(await panel.locator('.prize-won:visible').innerText(), amount);
+  const [red, green, blue] = await warning.evaluate(el => getComputedStyle(el).color.match(/\d+/g).map(Number));
+  assert.ok(red >= 220 && green > 115 && green < red && blue < green * 0.7, 'Warning text must remain amber');
+}
+
 async function verifyAnalysis(page) {
   const collapse = groupButton(page, 'analysis', 'collapse');
   assert.equal(await collapse.isVisible(), true, 'A group action should be available before using any cards');
@@ -52,6 +60,8 @@ async function verifyPins(page, release) {
   await groupButton(page, 'pins', 'collapse').click();
   assert.equal(await pins.locator('.future-draw > summary:visible').count(), 0);
   assert.equal(await pins.locator('.prize-won:visible').count(), 4, 'One labeled prize per PIN remains on the parent');
+  await assertAmberWarning(pins.locator('[data-slot="main-improved"]'), /ידני, לא מאומת/, '₪28');
+  assert.equal(await pins.getByText(/ידני, לא מאומת/).filter({ visible: true }).count(), 1, 'Only the manual slot is marked');
   await page.reload();
   await page.waitForFunction(() => analysisPhase === 'ready' && lottoPrizeLoadState === 'ready');
   assert.equal(await page.locator('#rowSelection').isVisible(), false);
@@ -87,11 +97,17 @@ async function verifyLearning(page, state) {
   const collapse = groupButton(page, 'learning', 'collapse');
   assert.equal(await collapse.isVisible(), true, 'Learner cards need a group control');
   await collapse.click();
-  assert.match(await panel.innerText(), /₪15/, 'Parent retains the latest prize');
+  const late = /באותו יום או מאוחר.*לא נכלל/;
+  await assertAmberWarning(panel, late, '₪15');
   await groupButton(page, 'learning', 'expand').click();
   assert.equal(await entry.locator('table').count(), 0, 'Open all does not build history tables');
   await toggle(latest).click();
-  assert.match(await latest.innerText(), /₪15/);
+  await assertAmberWarning(latest, late, '₪15');
+  const history = panel.locator('.learning-history');
+  await toggle(history).click();
+  await assertAmberWarning(history, late, '₪15');
+  await toggle(history).click();
+  await assertAmberWarning(entry, late, '₪15');
   await entry.locator(':scope > summary').click();
   await expanded.locator(':scope > summary').click();
   const nested = expanded.locator('[data-learning-key="technical-3700"] > summary');
@@ -152,7 +168,8 @@ async function run() {
   const pin = { pinnedAt: '2020-10-24T12:00:00Z', anchorDrawNumber: 3099, anchorDrawDate: '24/10/2020',
     combinations: Array.from({ length: 14 }, (_, i) => ({ comboNum: i + 1, strategy: 'test',
       numbers: [1, 2, 3, 11 + i, 25, 26], strong: 1 })) };
-  const original = JSON.stringify({ version: 2, main: { baseline: pin, improved: pin }, form2: { baseline: pin, improved: pin } });
+  const original = JSON.stringify({ version: 2, main: { baseline: pin, improved: { ...pin, manual: true } },
+    form2: { baseline: pin, improved: pin } });
   const prizes = { schemaVersion: 1, draws: {} };
   for (const draw of draws.slice(-2)) {
     draw.numbers = [1, 2, 3, 4, 5, 6]; draw.strong = 1;
@@ -172,7 +189,7 @@ async function run() {
       state.compatibility = 'compatible';
       const draw = LottoLearningFixture.buildLearningDraws(701).at(-1);
       state.experiment.lastProcessedDraw = draw.drawNumber;
-      state.observations = [{ target: draw.drawNumber, kind: 'eligible', draw }];
+      state.observations = [{ target: draw.drawNumber, kind: 'same-day-or-late', draw }];
       state.prizes = [{ target: draw.drawNumber, arms: { learner: {
         status: 'available', totalPrizeIls: 15, lines: [] } } }];
       return state;

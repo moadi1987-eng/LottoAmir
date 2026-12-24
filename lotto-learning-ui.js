@@ -29,6 +29,9 @@
   function prizeTotal(winnings, fallback) {
     return prizeAmount(winnings?.status === 'available' ? winnings.totalPrizeIls : null, fallback);
   }
+  function observationLabel(kind) {
+    return node('span', kindNames[kind], kind === 'eligible' ? {} : { class: 'learning-draw-status lotto-panel-warning' });
+  }
   function mount(root, controller, { loadSource } = {}) {
     const reportAPI = runtime.LottoLearningReport;
     const panels = runtime.LottoPanels;
@@ -398,7 +401,10 @@
         total.append('סכום זכייה: ', prizeTotal(prize?.arms.learner, 'ממתין לנתוני פרסים'));
         folded.append(`#${latest.target} • ${latest.draw.date} • `, total.firstElementChild.cloneNode(true));
         card.append(total, node('p', 'חישוב לטופס וירטואלי בלוטו רגיל — אינו אישור תשלום.'));
-        if (latest.kind !== 'eligible') card.append(node('p', kindNames[latest.kind], { class: 'learning-draw-status' }));
+        if (latest.kind !== 'eligible') {
+          total.append(' • ', observationLabel(latest.kind));
+          folded.append(observationLabel(latest.kind));
+        }
         armTables(card, snapshot, latest, prize, false, true, state.experiment, state.decisions); live.append(card);
         panels?.attach(card, context + ':latest', card.querySelector('h3'));
       }
@@ -417,7 +423,7 @@
         const details = node('details', null, { 'data-learning-history-target': target, 'data-learning-key': `history-${target}` });
         const heading = node('summary');
         heading.append(node('bdi', target, { dir: 'ltr' }), document.createTextNode(' • '),
-          node('bdi', observation?.draw?.date ?? '', { dir: 'ltr' }), document.createTextNode(` • ${kindNames[observation?.kind || 'missing']}`));
+          node('bdi', observation?.draw?.date ?? '', { dir: 'ltr' }), ' • ', observationLabel(observation?.kind || 'missing'));
         const totals = node('span', null, { class: 'learning-history-totals' });
         Object.entries({ learner: 'זכייה' }).forEach(([arm, label]) => {
           const total = node('span', label + ': ');
