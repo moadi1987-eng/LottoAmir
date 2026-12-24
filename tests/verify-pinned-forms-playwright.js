@@ -603,6 +603,11 @@ async function verifyResponsiveGroups(browser, baseUrl, viewport, screenshotName
   const newestDateOnlyDraw = baselineCard.locator('details.future-draw[data-pin-draw-label="שורה 2"]');
   const olderNumberedDraw = baselineCard.locator('details.future-draw[data-pin-draw-label="#4002"]');
 
+  for (const card of pinCards) {
+    assert.strictEqual((await readPinnedOpenDrawCardState(card)).openDrawLabel, '#4002',
+      'Rerendering should retain the older draw selected on each ticket');
+  }
+  await newestDateOnlyDraw.locator('summary').click();
   assert.strictEqual(await baselineDraws.count(), 2);
   assert.ok(await newestDateOnlyDraw.evaluate(node => node.open));
   assert.ok(!(await olderNumberedDraw.evaluate(node => node.open)));
@@ -765,7 +770,7 @@ async function verifyResponsiveGroups(browser, baseUrl, viewport, screenshotName
   assert.deepStrictEqual(await readPinnedCombinationRows(neighborDraw), neighborBeforeSort);
 
   await session.page.evaluate(() => renderPinnedFutureComparisons());
-  await olderNumberedDraw.locator('summary').click();
+  assert.ok(await olderNumberedDraw.evaluate(node => node.open));
   assert.deepStrictEqual(
     await olderNumberedDraw.locator('[data-pin-line-prize]').evaluateAll(nodes =>
       nodes.slice(0, 4).map(node => node.textContent.trim())
@@ -824,10 +829,10 @@ async function verifyResponsiveGroups(browser, baseUrl, viewport, screenshotName
 
   await session.page.evaluate(() => renderPinnedFutureComparisons());
   const resetBaselineCard = mainGroup.locator('[data-pin-mode="baseline"]');
-  assert.strictEqual(await resetBaselineCard.locator('details.future-draw[open]').count(), 1);
+  assert.strictEqual(await resetBaselineCard.locator('details.future-draw[open]').count(), 0);
   assert.strictEqual(
     (await resetBaselineCard.locator('[data-pin-stat="draw"]').textContent()).trim(),
-    'שורה 2',
+    '—',
   );
 
   const width = await session.page.evaluate(() => ({

@@ -10,7 +10,9 @@
     <script src="lotto-learning-store.js?v=20261217-overlap1"></script>
     <script src="lotto-learning-report.js"></script>
     <script src="lotto-learning-controller.js?v=20261217-overlap1"></script>
-    <script src="lotto-learning-ui.js?v=20261217-prizes1"></script>
+    <script src="lotto-panels.js"></script>
+    <script src="lotto-learning-ui.js?v=20261224-panels1"></script>
+    <link rel="stylesheet" href="lotto-panels.css">
     <link rel="stylesheet" href="lotto-learning.css?v=20261217-prizes1">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&display=swap');
@@ -876,7 +878,7 @@
             padding-bottom: 14px;
             border-bottom: 1px solid var(--border);
         }
-        .backtest-toolbar h2 { margin: 0 0 4px; font-size: 20px; color: var(--text); }
+        .backtest-workspace h2 { margin: 0 0 4px; font-size: 20px; color: var(--text); }
         .backtest-toolbar p { margin: 0; color: var(--text-muted); font-size: 13px; }
         .backtest-actions,
         .backtest-window-strip,
@@ -1139,15 +1141,15 @@
             
             <!-- סרגל ניווט צדדי ימין -->
             <div class="side-nav" id="sideNav">
-                <a class="nav-item highlight" onclick="scrollToSection('comparisonCard')">🎯 השוואה</a>
-                <a class="nav-item" onclick="scrollToSection('savedCompareCard')" id="navSavedCompare" style="display: none;">📊 השוואה שמור</a>
-                <a class="nav-item" onclick="scrollToSection('combosCard')">✨ קומבינציות</a>
-                <a class="nav-item" onclick="scrollToSection('combosForm2Card')">📋 טופס אחר 1–14</a>
-                <a class="nav-item" onclick="scrollToSection('statsCard')">📊 סטטיסטיקות</a>
-                <a class="nav-item" onclick="scrollToSection('hotCard')">🔥 חמים</a>
-                <a class="nav-item" onclick="scrollToSection('pairsCard')">🤝 זוגות</a>
-                <a class="nav-item" onclick="scrollToSection('tripletsCard')">🎲 טריפלטים</a>
-                <a class="nav-item" onclick="scrollToSection('quartetsCard')">🎯 רביעיות</a>
+                <button type="button" class="nav-item highlight" onclick="scrollToSection('comparisonCard')">🎯 השוואה</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('savedCompareCard')" id="navSavedCompare" style="display: none;">📊 השוואה שמור</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('combosCard')">✨ קומבינציות</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('combosForm2Card')">📋 טופס אחר 1–14</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('statsCard')">📊 סטטיסטיקות</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('hotCard')">🔥 חמים</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('pairsCard')">🤝 זוגות</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('tripletsCard')">🎲 טריפלטים</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('quartetsCard')">🎯 רביעיות</button>
                 <button type="button" class="nav-item" onclick="scrollToSection('learningExperimentCard')">טופס לומד</button>
             </div>
             
@@ -1408,6 +1410,7 @@
 
                 <div class="card card-highlight" id="pinnedFutureCard">
                     <div class="card-header">📌 השוואות עתידיות לטפסים מקובעים</div>
+                    <div id="pinnedFoldedPrizes" class="lotto-panel-summary"></div>
                     <div id="pinnedFutureContent"></div>
                 </div>
             </div>
@@ -1415,9 +1418,9 @@
             <section id="learningExperimentCard" tabindex="-1" aria-label="הטופס הלומד"></section>
 
             <section class="backtest-workspace" id="backtestWorkspace" hidden>
+                <h2>בדיקת אסטרטגיות היסטורית</h2>
                 <div class="backtest-toolbar">
                     <div>
-                        <h2>בדיקת אסטרטגיות היסטורית</h2>
                         <p id="backtestDatasetMeta">יש לטעון ולנתח את קובץ המספרים.</p>
                     </div>
                     <div class="backtest-actions">
@@ -2505,7 +2508,7 @@
         function renderPinnedOpenDrawSummary(metrics, winnings) {
             return `
                 <div data-pin-open-draw-summary aria-live="polite">
-                    ${renderPinnedWinningsBand(winnings, true)}
+                    ${renderPinnedWinningsBand(winnings, Boolean(metrics))}
                     ${renderPinnedOpenDrawStats(metrics)}
                 </div>
             `;
@@ -2545,10 +2548,34 @@
                 card.querySelectorAll('details.future-draw[open]').forEach(function(sibling) {
                     if (sibling !== detail) sibling.open = false;
                 });
-                updatePinnedOpenDrawSummary(card, detail);
-                return;
             }
-            updatePinnedOpenDrawSummary(card, card.querySelector('details.future-draw[open]'));
+            const selected = rememberPinnedSelection(card);
+            updatePinnedOpenDrawSummary(card, selected);
+            updateFoldedPinPrize(card, selected);
+        }
+
+        function rememberPinnedSelection(card) {
+            const selected = card.querySelector('details.future-draw[open]');
+            const choice = selected?.dataset.pinChoice || 'none';
+            if (card.dataset.pinKey && card.dataset.currentChoice !== choice) {
+                card.dataset.currentChoice = choice;
+                LottoPanels.remember(card.dataset.pinKey + ':draw', choice);
+            }
+            return selected;
+        }
+
+        function updateFoldedPinPrize(card, selected) {
+            const draw = selected || card.querySelector('details.future-draw');
+            if (!draw || !card.dataset.pinKey) return;
+            const value = draw.querySelector('[data-pin-draw-prize] bdi');
+            const source = card.closest('[data-pin-source]').dataset.pinSource;
+            const label = PINNED_FORM_SOURCES[source].label + ' • ' + PINNED_FORM_MODES[card.dataset.pinMode].label;
+            const drawLabel = draw.dataset.pinDrawLabel + ': ';
+            const local = card.querySelector('.lotto-panel-summary');
+            local.replaceChildren(drawLabel, value.cloneNode(true));
+            const parent = document.getElementById('pinnedFoldedPrizes');
+            parent.querySelector('[data-slot="' + source + '-' + card.dataset.pinMode + '"]')
+                .replaceChildren(label + ' • ' + drawLabel, value.cloneNode(true));
         }
 
         function readPinnedRowSortValue(row, key) {
@@ -2634,11 +2661,51 @@
         function renderPinnedFutureComparisons() {
             const container = document.getElementById('pinnedFutureContent');
             if (!container) return;
+            // A prize refresh can replace the native details before its queued toggle fires.
+            if (window.LottoPanels) container.querySelectorAll('.pinned-future-source').forEach(rememberPinnedSelection);
+            const summary = document.getElementById('pinnedFoldedPrizes');
+            summary.textContent = '';
             if (listPinnedForms().length === 0) {
                 container.innerHTML = '<p class="pinned-empty-message">אין עדיין טפסים מקובעים.</p>';
+                summary.textContent = container.textContent;
                 return;
             }
+            const focused = document.activeElement;
+            const focusKey = focused?.closest('.pinned-future-source')?.dataset.pinKey;
+            const focusDraw = focused?.closest('.future-draw')?.dataset.pinChoice;
             container.innerHTML = ['main', 'form2'].map(renderPinnedFutureGroup).join('');
+            if (!window.LottoPanels) return;
+            for (const card of container.querySelectorAll('.pinned-future-source')) {
+                const source = card.closest('[data-pin-source]').dataset.pinSource;
+                const mode = card.dataset.pinMode;
+                const pin = getPinnedForm(source, mode);
+                const key = 'pins:' + source + ':' + mode + ':' + (pin
+                    ? [pin.pinnedAt, pin.anchorDrawNumber, pin.anchorDrawDate].join(':') : 'empty');
+                card.dataset.pinKey = key;
+                const button = LottoPanels.attach(card, key, card.querySelector('.pinned-future-title'));
+                const draws = Array.from(card.querySelectorAll('.future-draw'));
+                const choice = LottoPanels.read(key + ':draw');
+                const selected = typeof choice === 'string'
+                    ? draws.find(draw => draw.dataset.pinChoice === choice) : draws[0];
+                card.dataset.currentChoice = selected?.dataset.pinChoice || 'none';
+                if (selected) selected.open = true;
+                if (draws.length) {
+                    const folded = document.createElement('div');
+                    folded.className = 'lotto-panel-summary';
+                    card.append(folded);
+                    const slot = document.createElement('span');
+                    slot.dataset.slot = source + '-' + mode;
+                    summary.append(slot);
+                    updatePinnedOpenDrawSummary(card, selected);
+                    updateFoldedPinPrize(card, selected);
+                }
+                if (focusKey === key) {
+                    const draw = draws.find(item => item.dataset.pinChoice === focusDraw);
+                    const sort = focused.dataset.pinSortKey;
+                    const control = draw?.querySelector(sort ? 'button[data-pin-sort-key="' + sort + '"]' : 'summary');
+                    (control || button).focus({ preventScroll: true });
+                }
+            }
         }
 
         function renderPinnedFutureGroup(source) {
@@ -2836,7 +2903,7 @@
             });
 
             const drawDetails = scoredRows.map(function(item, drawIndex) {
-                return renderFutureDrawDetails(pin, item, drawIndex === 0, item.metrics);
+                return renderFutureDrawDetails(pin, item, !window.LottoPanels && drawIndex === 0, item.metrics);
             }).join('');
 
             return `
@@ -2939,8 +3006,10 @@
                     'החישוב הוא מידע להמחשה בלבד והיפותטי; הוא אינו אישור שהטופס נשלח בפועל או שפרס כלשהו שולם.</div>'
                 : '<div class="pinned-prize-source">נתוני זכייה לא זמינים</div>';
 
+            const choice = draw.drawNumber == null || draw.drawNumber === ''
+                ? 'date:' + draw.date : 'draw:' + draw.drawNumber;
             return `
-                <details class="future-draw" ${renderPinnedDrawMetricAttributes(metrics)} ${renderPinnedWinningsAttributes(winnings)} ${shouldOpen ? 'open' : ''}>
+                <details class="future-draw" name="pin-${pin.source}-${pin.mode}" data-pin-choice="${escapeBacktestText(choice)}" ${renderPinnedDrawMetricAttributes(metrics)} ${renderPinnedWinningsAttributes(winnings)} ${shouldOpen ? 'open' : ''}>
                     <summary>${drawNumberLabel}${dateLabel} • ${bestSummary} • סך רגילות: ${score.totalRegular} • חזק: ${score.totalStrong} • <span class="pinned-draw-prize" data-pin-draw-prize>זכייה: <bdi${winningsSummary.won ? ' class="prize-won" dir="ltr"' : ''}>${escapeBacktestText(winningsSummary.value)}</bdi></span></summary>
                     <div class="future-draw-body">
                         <div class="future-draw-numbers">
@@ -2981,6 +3050,19 @@
         }
 
         loadPinnedForms();
+        if (window.LottoPanels) {
+            const upload = document.querySelector('.upload-section');
+            upload.prepend(LottoPanels.actions('analysis', 'חלוניות הניתוח'));
+            LottoPanels.attach(upload, 'analysis:upload', upload.querySelector('h2'));
+            document.querySelectorAll('#results > .card').forEach(card => {
+                const group = card.id === 'pinnedFutureCard' ? 'pins' : 'analysis';
+                if (group === 'pins') card.prepend(LottoPanels.actions(group, 'טפסים מקובעים'));
+                LottoPanels.attach(card, group + ':' + card.id, card.querySelector('.card-header'));
+            });
+            const backtest = document.getElementById('backtestWorkspace');
+            backtest.prepend(LottoPanels.actions('backtest', 'בדיקות היסטוריות'));
+            LottoPanels.attach(backtest, 'backtest:workspace', backtest.querySelector('h2'));
+        }
         renderPinnedFormStatus();
         renderPinnedFutureComparisons();
         
@@ -4080,6 +4162,7 @@
             if (sectionId === 'learningExperimentCard') setAnalyzerWorkspace('analysis');
             const element = document.getElementById(sectionId);
             if (element) {
+                window.LottoPanels?.open(element);
                 element.setAttribute('tabindex', '-1');
                 element.focus({ preventScroll: true });
                 element.scrollIntoView({ behavior: 'smooth', block: 'start' });

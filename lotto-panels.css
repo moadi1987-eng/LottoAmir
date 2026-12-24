@@ -1,0 +1,63 @@
+/* Hide contents without replacing children or overwriting existing hidden/display states. */
+.lotto-panel-closed > :not(.lotto-panel-heading, [data-panel-actions], .lotto-panel-summary, .lotto-panel-visible) {
+    display: none !important;
+}
+:not(.lotto-panel-closed) > .lotto-panel-summary {
+    display: none !important;
+}
+.lotto-panel-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-block: 8px;
+    font-size: 1rem;
+    font-weight: normal;
+    overflow-wrap: anywhere;
+}
+.lotto-panel-heading > .lotto-panel-toggle {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    width: 100%;
+    min-block-size: 40px;
+    padding: 3px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    border: none;
+    overflow-wrap: anywhere;
+}
+.lotto-panel-toggle::before {
+    content: "";
+    inline-size: .5em;
+    block-size: .5em;
+    border-inline-end: 2px solid;
+    border-block-end: 2px solid;
+    transform: rotate(-45deg);
+    margin-inline: 6px;
+}
+.lotto-panel-toggle[aria-expanded="false"]::before { transform: rotate(45deg); }
+[data-panel-actions] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block: 8px;
+}
+[data-panel-actions] > button {
+    width: auto;
+    min-block-size: 40px;
+    padding: 6px 12px;
+    border: 1px solid #647799;
+    border-radius: 8px;
+    font: inherit;
+    background: #253450;
+    color: #f1f5f9;
+    cursor: pointer;
+}
+[data-panel-actions] > button:focus-visible, .lotto-panel-toggle:focus-visible {
+    outline: 3px solid #e8bf57;
+    outline-offset: -2px;
+}

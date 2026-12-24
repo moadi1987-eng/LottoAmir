@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>מערכת לוטו PRO - V41 (משופר)</title>
+    <link rel="stylesheet" href="lotto-panels.css">
+    <script src="lotto-panels.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&display=swap');
 
@@ -451,7 +453,7 @@
         <h1>🎰 לוטו PRO V41</h1>
         
         <!-- בחירת סוג טופס -->
-        <div class="section">
+        <div class="section" data-editor-block="type">
             <div class="section-title">📄 בחר סוג טופס</div>
             <div class="form-selector">
                 <div class="form-option active" id="optLong" onclick="setFormType('long')">
@@ -475,7 +477,7 @@
         </div>
 
         <!-- בחירת טבלאות -->
-        <div class="section">
+        <div class="section" data-editor-block="tables">
             <div class="section-title">📋 טבלאות <span style="font-size:10px; color:#888;">(לחץ=מצב, כפול=עריכה)</span></div>
             <div id="tableSelectors" class="tables-grid"></div>
             <div class="grid-3" style="margin-top:8px;">
@@ -486,7 +488,7 @@
         </div>
 
         <!-- מספרים -->
-        <div class="section highlight">
+        <div class="section highlight" data-editor-block="numbers">
             <div class="section-title">🔢 מספרים (למילוי אוטומטי)</div>
             <textarea id="inputReg" placeholder="מספרים רגילים: 1,5,12,18,25,31..."></textarea>
             <textarea id="inputStrong" placeholder="מספר חזק: 1,3,5,7..." style="height:30px; margin-top:5px;"></textarea>
@@ -500,7 +502,8 @@
         </div>
 
         <!-- פעולות -->
-        <div class="section">
+        <div class="section" data-editor-block="actions">
+            <div class="section-title">מילוי והדפסה</div>
             <button class="btn-success" onclick="generateTickets()" style="font-size:16px;">
                 🎲 מלא אוטומטי
             </button>
@@ -511,7 +514,7 @@
         </div>
 
         <!-- רשימת כרטיסים -->
-        <div class="section">
+        <div class="section" data-editor-block="tickets">
             <div class="section-title">🎫 כרטיסים</div>
             <div id="ticketsList" class="tickets-list">
                 <div style="text-align:center; color:#999; padding:15px;">בחר טבלאות</div>
@@ -519,7 +522,7 @@
         </div>
 
         <!-- כיול -->
-        <div class="section">
+        <div class="section" data-editor-block="calibration">
             <div class="section-title">⚙️ כיול</div>
             <div style="font-size:10px; color:#666; margin-bottom:8px; background:#f8f9fa; padding:6px; border-radius:4px;">
                 💡 <b>טיפים:</b> לחץ בדיוק על <b>מרכז</b> העיגולים | Backspace=בטל לחיצה | Esc=ביטול כיול
@@ -1999,6 +2002,13 @@
         
         // ========== הפעלה ==========
         window.addEventListener('DOMContentLoaded', () => {
+            if (window.LottoPanels) {
+                document.querySelector('.sidebar h1').after(LottoPanels.actions('editor', 'עריכת טופס'));
+                document.querySelectorAll('[data-editor-block]').forEach(block => {
+                    LottoPanels.attach(block, 'editor:' + block.dataset.editorBlock, block.querySelector('.section-title'));
+                });
+                LottoPanels.details(document.querySelector('.sidebar details'), 'editor:advanced');
+            }
             init();
             // Try to load saved state first
             const stateLoaded = loadFormState();

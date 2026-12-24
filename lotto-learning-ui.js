@@ -31,11 +31,19 @@
   }
   function mount(root, controller, { loadSource } = {}) {
     const reportAPI = runtime.LottoLearningReport;
+    const panels = runtime.LottoPanels;
+    let context;
     let view = controller ? controller.readView() : {};
     let imported = null; let importSerial = 0; let selectedTab = 'live';
     let busy = false; let actionSerial = 0; let localError = ''; let contentKey = ''; let unmounted = false; let sourceAborter = null;
     root.replaceChildren();
     root.append(node('h2', 'הטופס הלומד', { id: 'learning-title' }));
+    const folded = node('div', null, { class: 'lotto-panel-summary' });
+    if (panels) {
+      root.prepend(panels.actions('learning', 'הטופס הלומד'));
+      panels.attach(root, 'learning:workspace', root.querySelector('h2'));
+      root.append(folded);
+    }
     root.setAttribute('aria-labelledby', 'learning-title'); root.tabIndex = -1;
     const disclaimer = document.createElement('p');
     disclaimer.className = 'learning-disclaimer';
@@ -76,6 +84,8 @@
     const sourceLabel = node('p'); const sourceDigest = node('p', '', { 'data-learning-digest': '' });
     const sourceTechnical = node('details', null, { 'data-learning-key': 'source-technical' });
     sourceTechnical.append(node('summary', 'פרטי המקור הנוכחי'), sourceDigest);
+    panels?.details(advanced, 'learning:advanced');
+    panels?.details(sourceTechnical, 'learning:source-technical');
     sourceDigest.dir = 'ltr'; sourceMeta.append(sourceLabel); root.append(sourceMeta); advanced.append(sourceTechnical);
     const actions = node('div', null, { class: 'learning-actions' });
     function control(label, action) {
@@ -288,6 +298,7 @@
       if (comparisons) comparisons.append(node('summary', 'פרטי השיטה וטפסי השוואה'));
       Object.entries(armNames).forEach(([arm, label]) => {
         const target = arm === 'learner' ? node('section') : node('details');
+        if (arm !== 'learner') target.dataset.learningKey = `${arm}-${snapshot.target}`;
         if (!simple || arm !== 'learner') target.append(node(arm === 'learner' ? 'h4' : 'summary', label));
         if (arm === 'learner') target.append(learnerMethod(snapshot.coreVersion));
         const distinct = new Set(snapshot.arms[arm].map(line => line.numbers.slice().sort((a, b) => a - b).join(','))).size;
@@ -297,11 +308,18 @@
           const total = node('p', 'סך ליעד: ');
           total.append(prizeTotal(prize?.arms[arm]));
           target.append(total);
+          if (arm !== 'learner' && prize?.arms[arm]?.status === 'available') {
+            target.querySelector('summary').append(' • ', prizeTotal(prize.arms[arm]));
+          }
         }
         target.append(lineTable(snapshot.arms[arm], observation?.scores?.[arm], observation ? prize?.arms[arm] || null : undefined, active && arm === 'learner', simple && arm === 'learner', observation?.draw));
         (simple && arm !== 'learner' ? comparisons : parent).append(target);
       });
       if (comparisons) { meta(comparisons, snapshot, experiment, decisions); parent.append(comparisons); }
+      const location = parent.hasAttribute('data-learning-history-target') ? 'history'
+        : active ? 'pending' : 'latest';
+      parent.querySelectorAll('details[data-learning-key]').forEach(item =>
+        panels?.details(item, `${context}:${location}:${item.dataset.learningKey}`));
     }
     function summary(parent, report) {
       if (!report) return;
@@ -352,7 +370,9 @@
       });
       if (report.mode === 'readonly-import') parent.append(node('p', 'גיבוי לא מאומת: מקור ופרסים לא מאומתים; בדיקת digest היא תחבירית בלבד.'));
     }
-    function renderLive(state, report, opened) {
+    function renderLive(state, report) {
+      folded.replaceChildren();
+      if (imported) folded.append(imported.archive ? 'ארכיון מעקב קודם' : 'גיבוי לא מאומת');
       if (imported) live.append(node('p', imported.archive ? 'ארכיון מעקב קודם — לקריאה בלבד' : 'גיבוי לקריאה בלבד', { 'data-learning-import': 'true', class: 'learning-disclaimer' }));
       if (!state || state.compatibility !== 'compatible') {
         live.append(node('p', 'אין נתונים תואמים להצגה. גיבוי קיים אינו נמחק או משוחזר אוטומטית.')); return;
@@ -365,6 +385,7 @@
         card.append(node('h3', `הטופס להגרלה #${current.target} — 14 שורות`));
         card.append(node('p', `ממתין לתוצאה • מבוסס על הגרלות עד #${current.anchor}`, { class: 'learning-draw-status' }));
         armTables(card, current, null, null, true, true, state.experiment, state.decisions); live.append(card);
+        panels?.attach(card, context + ':pending', card.querySelector('h3'));
       } else live.append(node('p', current ? 'אין כרגע טופס ממתין. טענו תוצאות להמשך המעקב.' : 'עדיין אין טופס. לחצו על טען NUMBERS וצור טופס ראשון.'));
       const latest = state.observations.slice().reverse().find(item => state.snapshots.some(s => s.target === item.target));
       if (latest) {
@@ -373,17 +394,23 @@
         const card = node('section', null, { 'data-learning-latest-result': '', class: 'learning-result-card',
           ...(!current || currentObservation ? { 'data-learning-saved': 'true', 'data-learning-snapshot-id': `${snapshot.experimentId}:${snapshot.target}` } : {}) });
         card.append(node('h3', `תוצאת הטופס האחרון — הגרלה #${latest.target}`), node('p', latest.draw.date));
-        const total = node('p', null, { class: 'learning-result-total', 'data-learning-result-total': '' });
+        const total = node('p', null, { class: 'learning-result-total lotto-panel-visible', 'data-learning-result-total': '' });
         total.append('סכום זכייה: ', prizeTotal(prize?.arms.learner, 'ממתין לנתוני פרסים'));
+        folded.append(`#${latest.target} • ${latest.draw.date} • `, total.firstElementChild.cloneNode(true));
         card.append(total, node('p', 'חישוב לטופס וירטואלי בלוטו רגיל — אינו אישור תשלום.'));
         if (latest.kind !== 'eligible') card.append(node('p', kindNames[latest.kind], { class: 'learning-draw-status' }));
         armTables(card, snapshot, latest, prize, false, true, state.experiment, state.decisions); live.append(card);
+        panels?.attach(card, context + ':latest', card.querySelector('h3'));
       }
       if (new Set(state.snapshots.map(snapshot => snapshot.coreVersion)).size > 1) {
         advancedReport.append(node('p', 'היסטוריית המעקב כוללת כמה שיטות. טופס ממתין אינו נכלל באחוז ההצלחה. הסיכום משלב את כל התוצאות הכשירות ואינו מודד שיטה אחת בנפרד.', { 'data-learning-mixed-methods': '' }));
       }
       summary(advancedReport, report);
-      live.append(node('h3', 'היסטוריית הטפסים'));
+      const history = node('section', null, { class: 'learning-history' });
+      history.append(node('h3', 'היסטוריית הטפסים'));
+      if (panels && latest) history.append(folded.cloneNode(true));
+      panels?.attach(history, context + ':history', history.querySelector('h3'));
+      live.append(history);
       for (let target = state.experiment?.lastProcessedDraw ?? 0; target > (state.experiment?.originAnchor ?? 0); target--) {
         const observation = observations.get(target); const snapshot = state.snapshots.find(s => s.target === target);
         const prize = state.prizes.find(p => p.target === target);
@@ -407,8 +434,9 @@
         };
         details.addEventListener('toggle', () => { if (details.open) build(); });
         // Build only opened targets, including previously expanded entries on rerender.
-        if (opened.has(`history-${target}`)) { details.open = true; build(); }
-        live.append(details);
+        panels?.details(details, `${context}:history:${target}`);
+        if (details.open) build();
+        history.append(details);
       }
     }
     function render(next) {
@@ -417,22 +445,22 @@
       const state = imported ? imported.state : view.stored;
       // Progress/source emissions must not replace tables, expanded history or the focused node.
       // Do not serialize opaque rawBackup: newer schemas can contain BigInt/cyclic structured data.
-      const key = `${imported ? 'import-' + importSerial : 'local'}:${state?.revision}:${state?.compatibility}:${view.mode}:${view.pendingReplay?.digest || ''}`;
+      context = `learning:${imported ? imported.archive ? 'archive' : 'backup' : 'local'}:${state?.experiment?.id || 'idle'}`;
+      const key = `${context}:${importSerial}:${state?.revision}:${state?.compatibility}:${view.mode}:${view.pendingReplay?.digest || ''}`;
       if (key !== contentKey) {
         contentKey = key;
-        const opened = new Set(Array.from(root.querySelectorAll('details[open][data-learning-key]'), item => item.dataset.learningKey));
-        const focusedKey = document.activeElement?.closest('[data-learning-key]')?.dataset.learningKey;
+        const focusedKey = document.activeElement?.closest('[data-panel-key]')?.dataset.panelKey;
         live.replaceChildren(); historical.replaceChildren(); advancedReport.replaceChildren();
         const localReport = imported ? imported.report : state?.compatibility === 'compatible'
           ? (view.mode === 'live' ? view.report : reportAPI.summarizeExperiment(state)) : null;
-        renderLive(state, localReport, opened);
+        renderLive(state, localReport);
         historical.append(node('p', 'סימולציה תיאורית על 200 יעדים קודמים; אינה מעקב עתידי ואינה יוצרת טפסים שמורים.'));
         if (view.mode === 'historical' && view.report) summary(historical, view.report);
         else historical.append(node('p', 'טרם הושלמה בדיקה היסטורית למקור הנוכחי.'));
-        root.querySelectorAll('[data-learning-key]').forEach(item => {
-          if (opened.has(item.dataset.learningKey)) item.open = true;
-          if (item.dataset.learningKey === focusedKey) item.querySelector('summary')?.focus({ preventScroll: true });
-        });
+        if (focusedKey && document.activeElement === document.body) {
+          const item = Array.from(root.querySelectorAll('[data-panel-key]')).find(node => node.dataset.panelKey === focusedKey);
+          (item?.querySelector('summary') || item)?.focus({ preventScroll: true });
+        }
       }
       updateControls();
     }
