@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🎰 מנתח לוטו חכם - גרסה מלאה</title>
+    <title>ניתוח הגרלות · LottoAmir</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <script src="lotto-strategy-core.js"></script>
     <script src="lotto-learning-core.js?v=20261217-overlap1"></script>
@@ -13,7 +13,7 @@
     <script src="lotto-panels.js"></script>
     <script src="lotto-learning-ui.js?v=20261224-panels1"></script>
     <link rel="stylesheet" href="lotto-panels.css">
-    <link rel="stylesheet" href="lotto-learning.css?v=20261217-prizes1">
+    <link rel="stylesheet" href="lotto-learning.css?v=20261224-home1">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&display=swap');
 
@@ -562,14 +562,6 @@
         .quick-btn.primary:hover { background: rgba(16,185,129,0.2); }
 
         /* ===== Semantic card variants (overrides inline styles) ===== */
-        .card.card-highlight {
-            background: var(--bg-card) !important;
-            border: 1px solid var(--warning-border) !important;
-        }
-        .card.card-highlight .card-header {
-            color: var(--warning) !important;
-            border-bottom-color: var(--warning-border) !important;
-        }
         .card.card-saved {
             background: var(--bg-card) !important;
             border: 1px solid var(--success-border) !important;
@@ -1094,35 +1086,36 @@
             .backtest-actions > * { flex-basis: 100%; }
         }
     </style>
+    <link rel="stylesheet" href="lotto-dashboard.css?v=20261224-home1" media="screen">
 </head>
-<body>
+<body class="analyzer">
     <div class="container">
         <div class="header">
-            <h1>🎰 מנתח לוטו חכם - גרסה מלאה</h1>
-            <p>ניתוח מתקדם עם זוגות, טריפלטים, רביעיות והשוואות</p>
+            <h1><bdi>LottoAmir</bdi> · ניתוח הגרלות</h1>
+            <a href="Lotto_All_In_One.html">לדף הבית</a>
         </div>
         
         <div class="content">
             <div class="upload-section">
-                <h2>📂 העלה קובץ Excel עם תוצאות</h2>
+                <h2>נתונים לניתוח</h2>
                 <div class="file-input-wrapper">
                     <input type="file" id="fileInput" accept=".xlsx,.xls">
-                    <label for="fileInput" class="file-input-label">📤 בחר קובץ</label>
-                    <button type="button" id="defaultDataBtn" class="file-input-label" style="border: 0; cursor: pointer;">📥 טען NUMBERS.xlsx</button>
+                    <label for="fileInput" class="file-input-label">בחירת קובץ ידני</label>
+                    <button type="button" id="defaultDataBtn" class="file-input-label">טעינת NUMBERS.xlsx</button>
                 </div>
                 <div id="fileName" style="color: var(--text-muted); margin-top: 10px; font-weight: 600; font-size: 13px;"></div>
 
                 <!-- בחירת טווח הגרלות -->
                 <div class="row-selector" style="margin-top: 16px; text-align: right;">
-                    <label>📋 בחר שורות לניתוח (אופציונלי)</label>
+                    <label for="rowSelection">טווח שורות לניתוח (אופציונלי)</label>
                     <input type="text" id="rowSelection" placeholder="השאר ריק לכל הקובץ או הזן טווח/שורות">
                     <div class="info-note" style="margin-top: 10px; margin-bottom: 0;">
-                        💡 <strong>טיפ:</strong> לחיזוי הגרלה עתידית - נתח שורות <strong>אחרי</strong> ההגרלה שאתה רוצה לחזות (למשל 2-101 לחיזוי שורה 1)
+                        לבדיקת הגרלה קודמת בחרו רק נתונים שקדמו לה. למשל, שורות 2–101 לבדיקת שורה 1.
                     </div>
 
                     <!-- כפתורי בחירה מהירה -->
                     <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; justify-content: center;">
-                        <button class="quick-btn primary" onclick="setRowSelection('')">🌟 הכל</button>
+                        <button class="quick-btn primary" onclick="setRowSelection('')">הכול</button>
                         <button class="quick-btn" onclick="setRowSelection('2-')" title="שורות 2 עד סוף הקובץ">2-האחרון</button>
                         <button class="quick-btn" onclick="setRowSelection('2-15')">2-15</button>
                         <button class="quick-btn" onclick="setRowSelection('2-29')">2-29</button>
@@ -1132,24 +1125,24 @@
                     </div>
 
                     <div style="font-size: 12px; color: var(--text-subtle); margin-top: 10px; line-height: 1.5;">
-                        💡 לחץ על כפתור או הקלד ידנית: <strong style="color: var(--text-muted);">2-15, 30-40</strong> = טווחים מרובים
+                        אפשר לשלב טווחים בעזרת פסיק, למשל <bdi dir="ltr">2-15, 30-40</bdi>
                     </div>
                 </div>
                 
-                <button id="analyzeBtn" class="analyze-btn" disabled>🔍 נתח עכשיו</button>
+                <button id="analyzeBtn" class="analyze-btn" disabled>ניתוח ההגרלות</button>
             </div>
             
             <!-- סרגל ניווט צדדי ימין -->
             <div class="side-nav" id="sideNav">
-                <button type="button" class="nav-item highlight" onclick="scrollToSection('comparisonCard')">🎯 השוואה</button>
-                <button type="button" class="nav-item" onclick="scrollToSection('savedCompareCard')" id="navSavedCompare" style="display: none;">📊 השוואה שמור</button>
-                <button type="button" class="nav-item" onclick="scrollToSection('combosCard')">✨ קומבינציות</button>
-                <button type="button" class="nav-item" onclick="scrollToSection('combosForm2Card')">📋 טופס אחר 1–14</button>
-                <button type="button" class="nav-item" onclick="scrollToSection('statsCard')">📊 סטטיסטיקות</button>
-                <button type="button" class="nav-item" onclick="scrollToSection('hotCard')">🔥 חמים</button>
-                <button type="button" class="nav-item" onclick="scrollToSection('pairsCard')">🤝 זוגות</button>
-                <button type="button" class="nav-item" onclick="scrollToSection('tripletsCard')">🎲 טריפלטים</button>
-                <button type="button" class="nav-item" onclick="scrollToSection('quartetsCard')">🎯 רביעיות</button>
+                <button type="button" class="nav-item highlight" onclick="scrollToSection('comparisonCard')">השוואה</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('savedCompareCard')" id="navSavedCompare" style="display: none;">השוואה שמור</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('combosCard')">קומבינציות</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('combosForm2Card')">טופס שני</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('statsCard')">סטטיסטיקות</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('hotCard')">חמים</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('pairsCard')">זוגות</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('tripletsCard')">טריפלטים</button>
+                <button type="button" class="nav-item" onclick="scrollToSection('quartetsCard')">רביעיות</button>
                 <button type="button" class="nav-item" onclick="scrollToSection('learningExperimentCard')">טופס לומד</button>
             </div>
             
@@ -1166,15 +1159,15 @@
             <div class="results" id="results">
                 <!-- סטטיסטיקות כלליות - בראש העמוד -->
                 <div class="card" id="statsCard">
-                    <div class="card-header">📊 סטטיסטיקות כלליות</div>
+                    <div class="card-header">סטטיסטיקות כלליות</div>
                     <div class="stats-grid" id="statsGrid"></div>
                     <!-- שמירה וטעינה של קומבינציות להשוואה מול הגרלה -->
                     <div style="margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border);">
-                        <div style="font-weight: 700; color: var(--text); margin-bottom: 6px; font-size: 15px;">💾 שמור קומבינציות → השווה מול הגרלה</div>
+                        <div style="font-weight: 700; color: var(--text); margin-bottom: 6px; font-size: 15px;">שמור קומבינציות → השווה מול הגרלה</div>
                         <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 12px;">שמור את 14 הקומבינציות שבחרת, ואחר כך טען אותן (בתאריך מאוחר יותר) כדי לבדוק כמה מספרים פגעת בהגרלה האחרונה או בכל שורה שתבחר.</p>
                         <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-                            <button type="button" class="btn btn-success" onclick="saveCombosOnly()" id="saveCombosBtn" disabled>📥 שמור 14 קומבינציות</button>
-                            <label for="loadAnalysisInput" class="btn btn-primary" style="margin: 0; display: inline-block;">📂 טען ובדוק מול הגרלה</label>
+                            <button type="button" class="btn btn-success" onclick="saveCombosOnly()" id="saveCombosBtn" disabled>שמור 14 קומבינציות</button>
+                            <label for="loadAnalysisInput" class="btn btn-primary" style="margin: 0; display: inline-block;">טען ובדוק מול הגרלה</label>
                             <input type="file" id="loadAnalysisInput" accept=".json,application/json" style="display: none;" onchange="loadAnalysisForCompare(event)">
                         </div>
                     </div>
@@ -1182,15 +1175,15 @@
                 
                 <!-- השוואה: קומבינציות שמורות מול הגרלה -->
                 <div class="card card-saved" id="savedCompareCard" style="display: none;">
-                    <div class="card-header">🎯 קומבינציות שמורות מול הגרלה</div>
+                    <div class="card-header">קומבינציות שמורות מול הגרלה</div>
                     <div id="savedCompareMeta" style="margin-bottom: 12px; color: var(--success); font-weight: 600; font-size: 13px;"></div>
 
                     <!-- בורר שורה להשוואה -->
                     <div class="banner">
                         <div class="comparison-control-row" style="display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap;">
-                            <label style="font-weight: 700; color: var(--text); font-size: 14px;">🎲 השווה להגרלה:</label>
+                            <label style="font-weight: 700; color: var(--text); font-size: 14px;">השווה להגרלה:</label>
                             <input type="number" id="savedCompareRowInput" value="1" min="1" onkeypress="if(event.key==='Enter') renderSavedVsDrawComparison()" style="width: 90px; padding: 9px; border-radius: 7px; font-size: 16px; font-weight: 700; text-align: center;">
-                            <button class="btn btn-primary" onclick="renderSavedVsDrawComparison()" style="padding: 9px 20px; font-size: 13px;">🔄 עדכן</button>
+                            <button class="btn btn-primary" onclick="renderSavedVsDrawComparison()" style="padding: 9px 20px; font-size: 13px;">עדכן</button>
                             <span id="savedCompareRangeInfo" style="font-size: 12px; color: var(--text-muted);"></span>
                         </div>
                         <div style="display: flex; gap: 6px; justify-content: center; margin-top: 12px; flex-wrap: wrap;">
@@ -1216,7 +1209,7 @@
 
                 <!-- סקשן השוואה -->
                 <div class="card card-highlight" id="comparisonCard">
-                    <div class="card-header">🎯 השוואה להגרלה</div>
+                    <div class="card-header">השוואה להגרלה</div>
                     <p style="text-align: center; color: var(--text-muted); margin-bottom: 14px; font-size: 13px;">
                         בדיקה: כמה מספרים מכל קומבינציה מופיעים בהגרלה שבחרת?
                     </p>
@@ -1224,10 +1217,10 @@
                     <!-- בורר שורה להשוואה -->
                     <div class="banner">
                         <div class="comparison-control-row" style="display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap;">
-                            <label style="font-weight: 700; color: var(--text); font-size: 14px;">🎲 השווה לשורה:</label>
+                            <label style="font-weight: 700; color: var(--text); font-size: 14px;">השווה לשורה:</label>
                             <input type="number" id="comparisonRowInput" value="1" min="1" onkeypress="if(event.key==='Enter') updateComparison()" style="width: 90px; padding: 9px; border-radius: 7px; font-size: 16px; font-weight: 700; text-align: center;">
                             <button class="btn btn-primary" onclick="updateComparison()" style="padding: 9px 20px; font-size: 13px;">
-                                🔄 עדכן
+                                עדכן
                             </button>
                             <span id="rowRangeInfo" style="font-size: 12px; color: var(--text-muted);"></span>
                         </div>
@@ -1242,8 +1235,8 @@
                         </div>
                         <div class="compare-form-row" style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; align-items: center;">
                             <span style="font-weight: 600; color: var(--text-muted); font-size: 13px;">השוואה לפי טופס:</span>
-                            <button type="button" class="btn btn-primary" id="compareForm1Btn" onclick="setCompareFormAndUpdate('main')" style="font-size: 13px; padding: 9px 18px;">✨ טופס ראשון – 14 קומבינציות מומלצות</button>
-                            <button type="button" class="btn btn-secondary" id="compareForm2Btn" onclick="setCompareFormAndUpdate('form2')" style="font-size: 13px; padding: 9px 18px;">📋 טופס שני – 14 קומבינציות (1 עד 14)</button>
+                            <button type="button" class="btn btn-primary" id="compareForm1Btn" onclick="setCompareFormAndUpdate('main')" style="font-size: 13px; padding: 9px 18px;">טופס ראשון – 14 קומבינציות מומלצות</button>
+                            <button type="button" class="btn btn-secondary" id="compareForm2Btn" onclick="setCompareFormAndUpdate('form2')" style="font-size: 13px; padding: 9px 18px;">טופס שני – 14 קומבינציות (1 עד 14)</button>
                         </div>
                     </div>
 
@@ -1280,24 +1273,25 @@
                 
                 <!-- קומבינציות מיד אחרי ההשוואה -->
                 <div class="card" id="combosCard">
-                    <div class="card-header">✨ 14 קומבינציות מומלצות</div>
+                    <div class="card-header">טופס ראשון · 14 קומבינציות</div>
                     <p style="text-align: center; color: var(--text-muted); margin-bottom: 16px; font-size: 13px;">
-                        💡 14 אסטרטגיות שונות לחיזוי מספרים מנצחים - כולל 2 אסטרטגיות AI מתקדמות
+                        לקיבוע הטופס למעקב בחרו בסיס או משופר. כל גרסה נשמרת בנפרד.
                     </p>
 
                     <div class="banner accent" style="margin-bottom: 16px;">
-                        <div style="font-weight: 700; margin-bottom: 8px; font-size: 14px; color: var(--accent-hover);">⭐ אסטרטגיות מתקדמות</div>
+                        <div style="font-weight: 700; margin-bottom: 8px; font-size: 14px; color: var(--accent-hover);">אסטרטגיות מתקדמות</div>
                         <div style="font-size: 13px; line-height: 1.9; color: var(--text);">
-                            🔗 <strong>רביעיות+שלישיות:</strong> מספרים חוזרים ברביעיות ושלישיות עם חפיפה<br>
-                            🧠 <strong>חיזוי AI:</strong> אלגוריתם חכם עם ציון משוקלל<br>
-                            🔮 <strong>נוסחת הזהב:</strong> שילוב אופטימלי של טריפלטים + זוגות
+                            <strong>רביעיות+שלישיות:</strong> מספרים חוזרים ברביעיות ושלישיות עם חפיפה<br>
+                            <strong>חיזוי AI:</strong> אלגוריתם חכם עם ציון משוקלל<br>
+                            <strong>נוסחת הזהב:</strong> שילוב אופטימלי של טריפלטים + זוגות
                         </div>
                     </div>
 
                     <div class="pin-toolbar" aria-label="קיבוע טופס ראשון">
-                        <button type="button" class="pin-form-btn" id="pinMainBaselineBtn" onclick="pinForm('main', 'baseline')" disabled>📌 PIN בסיס</button>
-                        <button type="button" class="pin-form-btn pin-form-btn-improved" id="pinMainImprovedBtn" aria-describedby="pinMainWarning" onclick="pinForm('main', 'improved')" disabled>📌 PIN משופר</button>
+                        <button type="button" class="pin-form-btn" id="pinMainBaselineBtn" onclick="pinForm('main', 'baseline')" disabled>PIN בסיס</button>
+                        <button type="button" class="pin-form-btn pin-form-btn-improved" id="pinMainImprovedBtn" aria-describedby="pinMainWarning" onclick="pinForm('main', 'improved')" disabled>PIN משופר</button>
                         <span class="manual-pin-warning" id="pinMainWarning" hidden></span>
+                        <button class="pill-btn" id="pinMainHint" onclick="navigateAnalyzer('backtestWorkspace')">ל־PIN משופר נדרשת בדיקה היסטורית · פתיחת Backtest</button>
                     </div>
                     <div class="pinned-status" id="pinnedMainStatus"></div>
 
@@ -1309,23 +1303,24 @@
                     <div class="combinations" id="combinations"></div>
 
                     <button class="fill-all-btn" onclick="sendAllToForm()">
-                        📝 שלח את כל 14 הקומבינציות לטופס
+                        שלח את כל 14 הקומבינציות לטופס
                     </button>
                 </div>
 
                 <!-- 14 קומבינציות לטופס אחר (ממוספרות 1–14) -->
                 <div class="card" id="combosForm2Card">
-                    <div class="card-header">📋 טופס אחר – 14 קומבינציות (1 עד 14)</div>
+                    <div class="card-header">טופס שני · 14 קומבינציות</div>
                     <p style="text-align: center; color: var(--text-muted); margin-bottom: 14px; font-size: 13px;">
                         חישוב סטטיסטי חכם: משקל זמן, פריצת קור, מגמות, פער אופטימלי, פיזור, סינרגיה ועוד
                     </p>
                     <div class="info-note" style="text-align: center;">
-                        💪 <strong>רוטציית חזק:</strong> כל מספר חזק (1-7) מופיע בדיוק בשני כרטיסים לכיסוי מלא.
+                        <strong>רוטציית חזק:</strong> כל מספר חזק (1-7) מופיע בדיוק בשני כרטיסים לכיסוי מלא.
                     </div>
                     <div class="pin-toolbar" aria-label="קיבוע טופס שני">
-                        <button type="button" class="pin-form-btn" id="pinForm2BaselineBtn" onclick="pinForm('form2', 'baseline')" disabled>📌 PIN בסיס</button>
-                        <button type="button" class="pin-form-btn pin-form-btn-improved" id="pinForm2ImprovedBtn" aria-describedby="pinForm2Warning" onclick="pinForm('form2', 'improved')" disabled>📌 PIN משופר</button>
+                        <button type="button" class="pin-form-btn" id="pinForm2BaselineBtn" onclick="pinForm('form2', 'baseline')" disabled>PIN בסיס</button>
+                        <button type="button" class="pin-form-btn pin-form-btn-improved" id="pinForm2ImprovedBtn" aria-describedby="pinForm2Warning" onclick="pinForm('form2', 'improved')" disabled>PIN משופר</button>
                         <span class="manual-pin-warning" id="pinForm2Warning" hidden></span>
+                        <button class="pill-btn" id="pinForm2Hint" onclick="navigateAnalyzer('backtestWorkspace')">ל־PIN משופר נדרשת בדיקה היסטורית · פתיחת Backtest</button>
                     </div>
                     <div class="pinned-status" id="pinnedForm2Status"></div>
                     <div class="form-mode-control" id="form2FormMode" aria-label="מצב טופס שני">
@@ -1335,7 +1330,7 @@
                     <div class="form2-quality-summary" id="form2DiversitySummary"></div>
                     <div class="combinations" id="combinationsForm2"></div>
                     <button class="fill-all-btn" onclick="sendAllToForm2()">
-                        📝 שלח את כל 14 (טופס אחר) לטופס
+                        שלח את 14 הקומבינציות מהטופס השני
                     </button>
                 </div>
                 
@@ -1343,7 +1338,7 @@
                     <div class="card-header">🌡️ מספרים לפי תדירות</div>
                     <div class="tri-columns">
                         <div class="col hot">
-                            <div class="col-title">🔥 חמים (Top 10)</div>
+                            <div class="col-title">חמים (Top 10)</div>
                             <div id="hotNumbers"></div>
                         </div>
                         <div class="col medium">
@@ -1351,14 +1346,14 @@
                             <div id="mediumNumbers"></div>
                         </div>
                         <div class="col cold">
-                            <div class="col-title">❄️ קרים</div>
+                            <div class="col-title">קרים</div>
                             <div id="coldNumbers"></div>
                         </div>
                     </div>
                 </div>
                 
                 <div class="card" id="pairsCard">
-                    <div class="card-header">🤝 זוגות חוזרים (Top 10)</div>
+                    <div class="card-header">זוגות חוזרים (Top 10)</div>
                     <table class="numbers-table">
                         <thead>
                             <tr>
@@ -1373,9 +1368,9 @@
                 </div>
                 
                 <div class="card" id="tripletsCard">
-                    <div class="card-header">🎲 טריפלטים חוזרים (Top 10)</div>
+                    <div class="card-header">טריפלטים חוזרים (Top 10)</div>
                     <div id="tripletLimitNote" class="info-note" style="display: none;">
-                        ⚡ לביצועים מהירים: ניתוח טריפלטים מבוסס על 100 שורות ראשונות
+                        לביצועים מהירים: ניתוח טריפלטים מבוסס על 100 שורות ראשונות
                     </div>
                     <table class="numbers-table">
                         <thead>
@@ -1391,9 +1386,9 @@
                 </div>
                 
                 <div class="card" id="quartetsCard">
-                    <div class="card-header">🎯 רביעיות חוזרות (Top 10)</div>
+                    <div class="card-header">רביעיות חוזרות (Top 10)</div>
                     <div id="quartetLimitNote" class="info-note" style="display: none;">
-                        ⚡ לביצועים מהירים: ניתוח רביעיות מבוסס על 50 שורות ראשונות
+                        לביצועים מהירים: ניתוח רביעיות מבוסס על 50 שורות ראשונות
                     </div>
                     <table class="numbers-table">
                         <thead>
@@ -1408,11 +1403,17 @@
                     </table>
                 </div>
 
-                <div class="card card-highlight" id="pinnedFutureCard">
-                    <div class="card-header">📌 השוואות עתידיות לטפסים מקובעים</div>
-                    <div id="pinnedFoldedPrizes" class="lotto-panel-summary"></div>
-                    <div id="pinnedFutureContent"></div>
+            </div>
+
+            <div class="card card-highlight" id="pinnedFutureCard">
+                <div class="card-header">הטפסים המקובעים שלי · PIN</div>
+                <div id="pinnedFoldedPrizes" class="lotto-panel-summary"></div>
+                <div class="pin-guide">
+                    <span>לקיבוע או להחלפה, בחרו טופס ואז PIN בסיס או PIN משופר.</span>
+                    <button class="pill-btn" onclick="navigateAnalyzer('combosCard')">טופס ראשון</button>
+                    <button class="pill-btn" onclick="navigateAnalyzer('combosForm2Card')">טופס שני</button>
                 </div>
+                <div id="pinnedFutureContent"></div>
             </div>
 
             <section id="learningExperimentCard" tabindex="-1" aria-label="הטופס הלומד"></section>
@@ -1426,7 +1427,7 @@
                     <div class="backtest-actions">
                         <button type="button" class="btn btn-primary" id="backtestRunBtn" onclick="startBacktest()">הפעל בדיקה</button>
                         <button type="button" class="btn btn-danger" id="backtestCancelBtn" onclick="cancelBacktest('user')" hidden>בטל</button>
-                        <button type="button" class="btn btn-secondary" onclick="setAnalyzerWorkspace('analysis')">חזרה לניתוח</button>
+                        <button type="button" class="btn btn-secondary" onclick="navigateAnalyzer('analysis')">חזרה לניתוח</button>
                     </div>
                 </div>
                 <div class="backtest-window-strip" aria-label="חלונות למידה">
@@ -1475,6 +1476,7 @@
         let lottoPrizeLoadPromise = null;
         let loadedExcelRows = null;
         let loadedExcelSource = null;
+        let analyzedSource = null;
         let selectedFileSource = null;
         let learningSourceGeneration = 0;
         let latestLearningSource = null;
@@ -1496,6 +1498,7 @@
         function publishLearningView(view) {
             window.lottoLearningView = view;
             renderLearningPanel(view);
+            notifyDashboard();
             if (typeof window.CustomEvent === 'function' && typeof window.dispatchEvent === 'function') {
                 window.dispatchEvent(new window.CustomEvent('lotto-learning-state', { detail: view }));
             }
@@ -1504,6 +1507,7 @@
         function beginLearningSource(kind) {
             const request = { kind, generation: ++learningSourceGeneration };
             latestLearningSource = request;
+            notifyDashboard();
             bindLearningSource(request);
             return request;
         }
@@ -1530,6 +1534,7 @@
         function rejectLearningSource(request, error) {
             if (request !== latestLearningSource || learningClosed) return;
             request.error = error;
+            notifyDashboard();
             void window.lottoLearningReady.then(controller => {
                 if (!controller || request !== latestLearningSource || learningClosed) return;
                 bindLearningSource(request); controller.rejectSource(request.generation, error);
@@ -1677,11 +1682,13 @@
                     if (!normalized) throw new Error('קובץ הזכיות אינו תקין');
                     lottoPrizeDocument = normalized;
                     lottoPrizeLoadState = 'ready';
+                    notifyDashboard();
                     return true;
                 })
                 .catch(function() {
                     lottoPrizeDocument = null;
                     lottoPrizeLoadState = 'unavailable';
+                    notifyDashboard();
                     return false;
                 });
             return lottoPrizeLoadPromise;
@@ -2225,6 +2232,7 @@
                 warning.textContent = manual ? manualPinWarning(source) : '';
                 improvedButton.classList.toggle('pin-form-btn-improved', !manual);
                 improvedButton.disabled = !manual && !canPinForm(source, 'improved');
+                document.getElementById(prefix + 'Hint').hidden = !improvedButton.disabled;
                 improvedButton.title = improvedButton.disabled
                     ? 'זמין לאחר בדיקה היסטורית עדכנית עם 14 שורות משופרות'
                     : warning.textContent || 'קבע את הקומבינציות המשופרות הנוכחיות';
@@ -2259,14 +2267,14 @@
                 return `
                     <div class="pinned-status-main" data-pin-source="${source}" data-pin-mode="${mode}">
                         <div>
-                            <div class="pinned-status-title">📌 ${formatPinnedLabel(pin)}</div>
+                            <div class="pinned-status-title">${formatPinnedLabel(pin)}</div>
                             <div class="pinned-status-meta">
                                 קובע: ${formatPinnedDate(pin.pinnedAt)}<br>
                                 עוגן: ${buildAnchorLabel(pin)} • ${pin.combinations.length} קומבינציות
                             </div>
                         </div>
                         <div class="pinned-actions">
-                            <button class="pill-btn" data-pin-action="compare" onclick="renderPinnedFutureComparisons(); scrollToSection('pinnedFutureCard')">השווה עתידי</button>
+                            <button class="pill-btn" data-pin-action="compare" onclick="renderPinnedFutureComparisons(); navigateAnalyzer('pinnedFutureCard')">השווה עתידי</button>
                             <button class="pill-btn" data-pin-action="send" onclick="sendPinnedFormToForm('${source}', '${mode}')">שלח לטופס</button>
                             <button class="pill-btn" data-pin-action="replace" onclick="pinForm('${source}', '${mode}')"${replaceDisabled}>החלף</button>
                             <button class="pill-btn" data-pin-action="clear" onclick="clearPinnedForm('${source}', '${mode}')">בטל PIN</button>
@@ -2660,18 +2668,81 @@
             });
         }
 
+        function notifyDashboard() {
+            if (typeof window.CustomEvent === 'function' && window.dispatchEvent) {
+                window.dispatchEvent(new window.CustomEvent('dashboardchange'));
+            }
+        }
+
+        function dashboardPin(pin, latest) {
+            const slot = { key: pin.source + '-' + pin.mode, manual: !!pin.manual,
+                name: PINNED_FORM_SOURCES[pin.source].label, mode: PINNED_FORM_MODES[pin.mode].label };
+            if (!latest) return { ...slot, status: 'unavailable' };
+            const anchor = currentData.find(draw => pin.anchorDrawNumber != null
+                ? Number(draw.drawNumber) === Number(pin.anchorDrawNumber)
+                : pin.anchorDrawDate && parseDrawDate(draw.date) === parseDrawDate(pin.anchorDrawDate));
+            let matches = !!anchor;
+            if (anchor && pin.anchorDrawDate) {
+                try { matches = LottoLearningCore.parseLearningDate(pin.anchorDrawDate) === LottoLearningCore.parseLearningDate(anchor.date); }
+                catch (_) { matches = false; }
+            }
+            if (!matches) {
+                return { ...slot, status: 'unknown-anchor' };
+            }
+            const draws = getFutureRowsForPin(pin);
+            if (!draws.length) return { ...slot, status: 'pending' };
+            let successes = 0, lastScore;
+            for (const { draw } of draws) {
+                const score = scorePinnedFormAgainstDraw(pin, draw);
+                if (score.best?.regularMatches >= 3) successes++;
+                if (Number(draw.drawNumber) === latest.drawNumber) lastScore = score;
+            }
+            const prize = lottoPrizeDocument?.draws[latest.drawNumber];
+            const complete = lastScore && prize && LottoLearningCore.parseLearningDate(prize.drawDate) === latest.date
+                && lastScore.results.every(row => row.regularMatches < 3 || prize.regular[getPinnedPrizeTierKey(row)]);
+            const winnings = complete ? calculatePinnedDrawWinnings(lastScore, latest) : null;
+            return { ...slot, count: draws.length, successes, amount: winnings?.totalPrizeIls,
+                status: winnings?.status || (lottoPrizeLoadState === 'loading' ? 'loading' : 'unavailable') };
+        }
+
+        function dashboardLearner() {
+            // Only the current experiment, never a preview/import, replay or archived result.
+            const state = window.lottoLearningView?.stored;
+            if (!state?.experiment) return null;
+            const latest = state.observations.slice().reverse().find(item =>
+                state.snapshots.some(s => s.target === item.target));
+            const prize = state.prizes.find(item => item.target === latest?.target)?.arms.learner;
+            const current = state.snapshots.at(-1)?.target;
+            const next = state.observations.some(item => item.target === current) ? null : current;
+            return { status: state.experiment.status, next,
+                target: latest?.target, date: latest?.draw.date, kind: latest?.kind,
+                amount: prize?.status === 'available' ? prize.totalPrizeIls : null };
+        }
+
+        function getDashboardSnapshot() {
+            // A canonical request may be staged while currentData still points at a manual upload.
+            const request = latestLearningSource;
+            let status = request?.kind === 'manual' ? 'manual' : request?.error ? 'unavailable'
+                : request && request === loadedExcelSource && analysisPhase === 'staged' ? 'staged' : 'loading';
+            let latest = null;
+            if (request?.kind === 'canonical' && request === loadedExcelSource && request === analyzedSource) {
+                try { latest = LottoLearningCore.validateHistory(currentData).rows.at(-1); }
+                catch (_) { /* Invalid or incomplete source: don't present official results. */ }
+                status = latest ? 'ready' : 'unavailable';
+            }
+            return { status, latest, pins: listPinnedForms().map(pin => dashboardPin(pin, latest)),
+                learner: latest ? dashboardLearner() : null };
+        }
+
         function renderPinnedFutureComparisons() {
+            notifyDashboard();
             const container = document.getElementById('pinnedFutureContent');
             if (!container) return;
             // A prize refresh can replace the native details before its queued toggle fires.
             if (window.LottoPanels) container.querySelectorAll('.pinned-future-source').forEach(rememberPinnedSelection);
             const summary = document.getElementById('pinnedFoldedPrizes');
             summary.textContent = '';
-            if (listPinnedForms().length === 0) {
-                container.innerHTML = '<p class="pinned-empty-message">אין עדיין טפסים מקובעים.</p>';
-                summary.textContent = container.textContent;
-                return;
-            }
+            if (!listPinnedForms().length) summary.textContent = 'אין עדיין טפסים מקובעים.';
             const focused = document.activeElement;
             const focusKey = focused?.closest('.pinned-future-source')?.dataset.pinKey;
             const focusDraw = focused?.closest('.future-draw')?.dataset.pinChoice;
@@ -2858,7 +2929,7 @@
                 return `
                     <div class="pinned-future-source" data-pin-mode="${pin.mode}">
                         <div class="pinned-future-title">
-                            <span>📌 ${formatPinnedLabel(pin, true)}</span>
+                            <span>${formatPinnedLabel(pin)}</span>
                             <span style="color: var(--text-muted); font-size: 12px;">${formatPinnedDate(pin.pinnedAt)}</span>
                         </div>
                         <div class="info-note" style="margin-bottom:0;">טען קובץ הגרלות ולחץ נתח כדי להשוות את ה-PIN מול הגרלות עתידיות.</div>
@@ -2887,7 +2958,7 @@
                 return `
                     <div class="pinned-future-source" data-pin-mode="${pin.mode}">
                         <div class="pinned-future-title">
-                            <span>📌 ${formatPinnedLabel(pin, true)}</span>
+                            <span>${formatPinnedLabel(pin)}</span>
                             <span style="color: var(--text-muted); font-size: 12px;">${formatPinnedDate(pin.pinnedAt)}</span>
                         </div>
                         <div class="pinned-status-meta" style="margin-bottom: 8px;">עוגן: ${buildAnchorLabel(pin)}</div>
@@ -2911,7 +2982,7 @@
             return `
                 <div class="pinned-future-source" data-pin-mode="${pin.mode}">
                     <div class="pinned-future-title">
-                        <span>📌 ${formatPinnedLabel(pin, true)}</span>
+                        <span>${formatPinnedLabel(pin)}</span>
                         <span style="color: var(--text-muted); font-size: 12px;">${formatPinnedDate(pin.pinnedAt)}</span>
                     </div>
                     <div class="pinned-status-meta" style="margin-bottom: 10px;">עוגן: ${buildAnchorLabel(pin)} • נמצאו ${futureRows.length} הגרלות עתידיות</div>
@@ -2968,7 +3039,7 @@
                 const nums = (result.numbers || []).map(function(n, index, numbers) {
                     const hit = drawSet.has(n);
                     const numberToken = hit
-                        ? '<span class="pinned-number-token pinned-number-hit" style="background: rgba(16,185,129,0.35); color: #34d399; padding: 2px 6px; border-radius: 4px; font-weight: 800;">' + n + '</span>'
+                        ? '<span class="pinned-number-token pinned-number-hit" style="background: #47347d; color: #eee8ff; padding: 2px 6px; border-radius: 4px; font-weight: 800;">' + n + '</span>'
                         : '<span class="pinned-number-token" style="color: var(--text-muted);">' + n + '</span>';
                     const separator = index < numbers.length - 1
                         ? '<span class="pinned-number-separator" aria-hidden="true">,</span>'
@@ -2979,11 +3050,8 @@
                 const strongCell = result.strongMatch
                     ? '<span style="background: rgba(139,92,246,0.35); color: #a78bfa; padding: 2px 6px; border-radius: 4px; font-weight: 800;">' + comboStrong + '</span>'
                     : '<span style="color: var(--text-muted);">' + comboStrong + '</span>';
-                const matchColor = result.regularMatches >= 3 ? '#34d399' : result.regularMatches >= 2 ? '#fbbf24' : '#94a3b8';
-                const rowBg = result.regularMatches >= 4 ? 'rgba(16, 185, 129, 0.22)'
-                    : result.regularMatches >= 3 ? 'rgba(16, 185, 129, 0.12)'
-                    : result.regularMatches >= 2 ? 'rgba(245, 158, 11, 0.12)'
-                    : 'transparent';
+                const matchColor = result.regularMatches >= 3 ? 'var(--accent-hover)' : 'var(--text-muted)';
+                const rowBg = result.regularMatches >= 3 ? 'var(--accent-subtle)' : 'transparent';
                 return '<tr data-pin-combo-number="' + comboNumber +
                     '" data-pin-regular-matches="' + result.regularMatches +
                     '" data-pin-strong-match="' + (result.strongMatch ? 1 : 0) +
@@ -3056,7 +3124,7 @@
             const upload = document.querySelector('.upload-section');
             upload.prepend(LottoPanels.actions('analysis', 'חלוניות הניתוח'));
             LottoPanels.attach(upload, 'analysis:upload', upload.querySelector('h2'));
-            document.querySelectorAll('#results > .card').forEach(card => {
+            document.querySelectorAll('#results > .card, #pinnedFutureCard').forEach(card => {
                 const group = card.id === 'pinnedFutureCard' ? 'pins' : 'analysis';
                 if (group === 'pins') card.prepend(LottoPanels.actions(group, 'טפסים מקובעים'));
                 LottoPanels.attach(card, group + ':' + card.id, card.querySelector('.card-header'));
@@ -3155,6 +3223,7 @@
                 document.getElementById('fileName').textContent = `✓ ${DEFAULT_NUMBERS_LABEL} נטען (${data.length} שורות)`;
                 document.getElementById('analyzeBtn').disabled = false;
                 analysisPhase = 'staged';
+                notifyDashboard();
                 if (autoAnalyze) {
                     await runAnalysisWithRows(data, sourceRequest, { automatic: true });
                 } else syncBacktestWorkspace();
@@ -3242,6 +3311,8 @@
             var data = normalizeData(rawData);
             lastAnalysis = null;
             currentData = data;
+            analyzedSource = rawData === loadedExcelRows ? loadedExcelSource : null;
+            notifyDashboard();
             currentBacktestResult = null;
             baselineForms = { main: [], form2: [] };
             optimizedForms = { main: null, form2: null };
@@ -3467,12 +3538,12 @@
                     '<div class="combo-numbers">' + (combo.numbers || []).map(function(number) {
                         return '<div class="combo-number">' + number + '</div>';
                     }).join('') + '</div>' +
-                    '<div class="combo-strong"><div>💪 מספר חזק:</div><div class="combo-strong-number">' +
+                    '<div class="combo-strong"><div>מספר חזק:</div><div class="combo-strong-number">' +
                         (combo.strong != null ? combo.strong : '') + '</div></div>' +
                     metadata +
                     '<div class="combo-buttons">' +
-                        '<button class="transfer-btn" onclick="' + sendFunction + '(' + index + ')">📝 שלח לטופס</button>' +
-                        '<button class="copy-btn" onclick="' + copyFunction + '(' + index + ')">📋 העתק</button>' +
+                        '<button class="transfer-btn" onclick="' + sendFunction + '(' + index + ')">שלח לטופס</button>' +
+                        '<button class="copy-btn" onclick="' + copyFunction + '(' + index + ')">העתק</button>' +
                     '</div></div>';
             }
 
@@ -3498,19 +3569,19 @@
             // Statistics
             document.getElementById('statsGrid').innerHTML = `
                 <div class="stat-box">
-                    <div class="stat-label">🎯 שורות שנותחו</div>
+                    <div class="stat-label">שורות שנותחו</div>
                     <div class="stat-value">${rangeInfo}</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-label">🔥 מספר הכי חם</div>
+                    <div class="stat-label">מספר הכי חם</div>
                     <div class="stat-value">${analysis.hot[0]?.number || '-'}</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-label">📊 תדירות</div>
+                    <div class="stat-label">תדירות</div>
                     <div class="stat-value">${analysis.hot[0]?.percentage || 0}%</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-label">🔗 זוגות ייחודיים</div>
+                    <div class="stat-label">זוגות ייחודיים</div>
                     <div class="stat-value">${analysis.pairs.length}</div>
                 </div>
             `;
@@ -3596,15 +3667,27 @@
             renderActiveForms();
         }
 
+        function navigateAnalyzer(target) {
+            if (document.body.classList.contains('embedded-shell')) {
+                if (target === 'backtestWorkspace') return window.parent.openBacktestView();
+                if (target === 'analysis') return window.parent.setActiveSection('analyzer');
+                return window.parent.goToAnalyzerSection(target);
+            }
+            setAnalyzerWorkspace(target === 'backtestWorkspace' ? 'backtest' : 'analysis');
+            if (target !== 'analysis') scrollToSection(target);
+        }
+
         function setAnalyzerWorkspace(mode) {
-            analyzerWorkspaceMode = mode === 'backtest' ? 'backtest' : 'analysis';
-            const isBacktest = analyzerWorkspaceMode === 'backtest';
-            document.getElementById('backtestWorkspace').hidden = !isBacktest;
-            document.querySelector('.upload-section').hidden = isBacktest;
-            document.getElementById('sideNav').hidden = isBacktest;
-            document.getElementById('results').hidden = isBacktest;
-            document.getElementById('learningExperimentCard').hidden = isBacktest;
-            if (isBacktest) {
+            analyzerWorkspaceMode = mode;
+            const combined = !document.body.classList.contains('embedded-shell') && mode === 'analysis';
+            document.getElementById('backtestWorkspace').hidden = mode !== 'backtest';
+            document.querySelector('.upload-section').hidden = mode !== 'analysis';
+            for (const id of ['sideNav', 'results', 'error', 'loading']) {
+                document.getElementById(id).hidden = mode !== 'analysis';
+            }
+            document.getElementById('learningExperimentCard').hidden = !combined && mode !== 'learner';
+            document.getElementById('pinnedFutureCard').hidden = !combined && mode !== 'pins';
+            if (mode === 'backtest') {
                 // A range may have been edited without explicitly pressing Analyze.
                 if (analysisPhase === 'ready' && analyzedRange !== document.getElementById('rowSelection').value.trim()) {
                     startStagedAnalysis();
@@ -3942,7 +4025,7 @@
             const dateLbl = (drawRow.date != null && drawRow.date !== '') ? ' • ' + drawRow.date : '';
             drawInfoEl.innerHTML = `
                 <div style="font-weight: 700; font-size: 15px; margin-bottom: 8px; color: var(--text);">
-                    📋 ${rowLabel} <span style="color: var(--warning);">(שורה ${rowNumber})</span>${drawNumLbl}${dateLbl}
+                    ${rowLabel} <span style="color: var(--warning);">(שורה ${rowNumber})</span>${drawNumLbl}${dateLbl}
                 </div>
                 <div style="display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; color: var(--text);">
                     <strong style="font-size: 13px;">מספרים:</strong>
@@ -3973,12 +4056,12 @@
             summaryEl.innerHTML = `
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px;">
                     <div class="stat-box" style="background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.3);">
-                        <div class="stat-label">🎯 סך פגיעות</div>
+                        <div class="stat-label">סך פגיעות</div>
                         <div class="stat-value" style="color: var(--success);">${totalHits}/${maxPossible}</div>
                         <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">${hitRate}%</div>
                     </div>
                     <div class="stat-box" style="background: rgba(139,92,246,0.12); border-color: rgba(139,92,246,0.3);">
-                        <div class="stat-label">💪 חזק צדק</div>
+                        <div class="stat-label">חזק צדק</div>
                         <div class="stat-value">${totalStrong}/${savedCombos.length}</div>
                     </div>
                     <div class="stat-box" style="background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.3);">
@@ -3987,7 +4070,7 @@
                         <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">קומבינציה #${(bestCombo.combo.comboNum || bestCombo.idx + 1)}</div>
                     </div>
                     <div class="stat-box">
-                        <div class="stat-label">📊 התפלגות פגיעות</div>
+                        <div class="stat-label">התפלגות פגיעות</div>
                         <div style="display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; margin-top: 4px;">
                             ${countByHits.map((c, i) => c > 0 ? `<span style="font-size: 11px; padding: 3px 7px; border-radius: 4px; background: ${i >= 3 ? 'rgba(16,185,129,0.2)' : i === 2 ? 'rgba(245,158,11,0.2)' : 'var(--bg-elevated)'}; color: ${i >= 3 ? 'var(--success)' : i === 2 ? 'var(--warning)' : 'var(--text-muted)'};">${i}:${c}</span>` : '').join('')}
                         </div>
@@ -4161,13 +4244,13 @@
         
         // ========== ניווט ==========
         function scrollToSection(sectionId) {
-            if (sectionId === 'learningExperimentCard') setAnalyzerWorkspace('analysis');
+            if (sectionId === 'learningExperimentCard' && analyzerWorkspaceMode !== 'learner') setAnalyzerWorkspace('analysis');
             const element = document.getElementById(sectionId);
             if (element) {
                 window.LottoPanels?.open(element);
                 element.setAttribute('tabindex', '-1');
                 element.focus({ preventScroll: true });
-                element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                element.scrollIntoView({ behavior: 'instant', block: 'start' });
                 return true;
             }
             return false;
@@ -4241,7 +4324,7 @@
             const rowLabel = rowNumber === 1 ? 'ההגרלה האחרונה' : `הגרלה מלפני ${rowNumber - 1}`;
             var infoHtml = `
                 <div style="font-weight: 700; font-size: 16px; margin-bottom: 8px; color: var(--text);">
-                    📋 ${rowLabel} <span style="color: var(--warning);">(שורה ${rowNumber})</span>${drawNumLabel}${dateLabel}
+                    ${rowLabel} <span style="color: var(--warning);">(שורה ${rowNumber})</span>${drawNumLabel}${dateLabel}
                 </div>
                 <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">${formLabel}</div>
                 <div style="display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; color: var(--text);">
@@ -4285,7 +4368,7 @@
                 if (!silent) alert('❌ אנא נתח קובץ תחילה!');
                 return;
             }
-            var formLabel = comparisonFormSource === 'form2' ? '📋 טופס שני (1–14)' : '✨ טופס ראשון (14 מומלצות)';
+            var formLabel = comparisonFormSource === 'form2' ? 'טופס שני (1–14)' : 'טופס ראשון (14 מומלצות)';
             var secondBlock = document.getElementById('comparisonSecondBlock');
             if (compareTwoLastRows && currentData.length >= 2) {
                 secondBlock.style.display = 'block';

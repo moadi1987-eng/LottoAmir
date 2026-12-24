@@ -19,6 +19,8 @@ async function verify() {
             return route.fulfill({ path: file });
         });
         await page.goto('http://print.test/Lotto_All_In_One.html');
+        await page.locator('#navFormBtn').click();
+        assert.equal(await page.locator('#formSection').isVisible(), true);
         const frame = page.frames().find(item => new URL(item.url()).pathname.endsWith('Lottery_V41_Final.html'));
         for (const type of ['short', 'long']) {
             await frame.evaluate(type => {

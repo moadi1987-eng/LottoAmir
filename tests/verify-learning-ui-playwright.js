@@ -358,11 +358,14 @@ async function verifyShell(h) {
   try {
     await configureLearningPage(page);
     let release; const gate = new Promise(resolve => { release = resolve; });
-    await page.route('**/lotto_analyzer.html', async route => { await gate; await route.continue(); });
+    const initialAnalyzer = /\/lotto_analyzer\.html(?:\?v=[^&]*)?$/;
+    let heldAnalyzer = false;
+    await page.route(initialAnalyzer, async route => { heldAnalyzer = true; await gate; await route.continue(); });
     await page.goto(h.baseUrl + '/Lotto_All_In_One.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#navAnalyzerBtn').click();
     await page.locator('[data-target="learningExperimentCard"]').click();
     await page.locator('#navBacktestBtn').click();
+    assert.ok(heldAnalyzer, 'Navigation must run before loading the versioned analyzer');
     release();
     const frame = page.frameLocator('#analyzerIframe');
     await frame.locator('#backtestWorkspace').waitFor();
@@ -384,7 +387,7 @@ async function verifyShell(h) {
     assert.equal(await page.locator('#analyzerSection').isVisible(), false);
     // Early requested learning focus must replay after a fresh iframe load.
     let releaseAgain; const again = new Promise(resolve => { releaseAgain = resolve; });
-    await page.unroute('**/lotto_analyzer.html');
+    await page.unroute(initialAnalyzer);
     await page.route('**/lotto_analyzer.html?reload=1', async route => { await again; await route.continue(); });
     await page.evaluate(() => { document.querySelector('#analyzerIframe').src = 'lotto_analyzer.html?reload=1'; });
     await page.waitForTimeout(30);

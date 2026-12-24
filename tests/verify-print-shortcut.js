@@ -39,6 +39,8 @@ async function verify(focus) {
                 return fs.existsSync(file) ? route.fulfill({path:file}) : route.abort();
             });
             await page.goto(url);
+            await page.locator('#navFormBtn').click();
+            assert.equal(await page.locator('#formSection').isVisible(), true);
             const editor = page.frameLocator('#formIframe');
             await editor.locator('#formImage').evaluate(async img => {
                 fillAllFromCombinations(Array.from({length:14}, () => ({numbers:[1,2,3,4,5,6],strong:4})));

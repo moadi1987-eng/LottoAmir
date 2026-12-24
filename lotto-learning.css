@@ -3,7 +3,7 @@
     padding: clamp(14px, 2.5vw, 28px);
     min-inline-size: 0;
     max-inline-size: 100%;
-    border: 1px solid #526486;
+    border: 1px solid var(--border, #526486);
     border-radius: 16px;
     background: #141d2f;
     color: #e2e8f0;
@@ -16,7 +16,7 @@
 .learning-number { display: inline-flex; align-items: center; justify-content: center; inline-size: 32px; block-size: 32px; flex: 0 0 32px; border-radius: 50%; background: #2b3d5b; color: #f8fafc; font-weight: 700; font-variant-numeric: tabular-nums; }
 .learning-strong { background: #5b3fa0; border: 1px solid #af94ff; }
 .learning-number.learning-hit { background: #176b56; border: 1px solid #4bdfb1; }
-.learning-result-card { border: 1px solid #358b79; border-radius: 12px; padding: 16px; margin-block: 24px; }
+.learning-result-card { border: 1px solid #51447f; border-radius: 12px; padding: 16px; margin-block: 24px; }
 .learning-result-total { font-size: 1.35rem; }
 /* Applied only to the amount, both in learning reports and in PIN cards. */
 .prize-won { color: #4ade80; font-weight: 800; white-space: nowrap; }
@@ -41,6 +41,13 @@
     cursor: pointer;
 }
 #learningExperimentCard button:disabled { opacity: .5; cursor: not-allowed; }
+#learningExperimentCard .lotto-panel-heading > .lotto-panel-toggle {
+    background: transparent; border: 0; font-weight: 700; padding: 4px;
+}
+#learningExperimentCard [data-learning-saved] {
+    background: var(--bg-elevated, #10182b); padding: clamp(8px, 2vw, 20px); border-radius: 14px;
+}
+#learningExperimentCard [data-learning-saved] h3 { margin-top: 0; }
 #learningExperimentCard [aria-selected="true"] { background: #6240ad; border-color: #c5b2ff; }
 #learningExperimentCard :focus-visible { outline: 3px solid #e8bf57; outline-offset: 3px; }
 .learning-meta { color: #b8c5dc; font-size: .85rem; overflow-wrap: anywhere; margin-block: 12px; }

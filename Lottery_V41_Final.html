@@ -2,8 +2,8 @@
 <html lang="he" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>מערכת לוטו PRO - V41 (משופר)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>עריכת טופס · LottoAmir</title>
     <link rel="stylesheet" href="lotto-panels.css">
     <script src="lotto-panels.js"></script>
     <style>
@@ -446,55 +446,54 @@
             .mark.final { border-left: var(--mark-width) solid black; }
         }
     </style>
+    <link rel="stylesheet" href="lotto-dashboard.css?v=20261224-home1" media="screen">
 </head>
-<body>
+<body class="editor">
 
     <div class="sidebar">
-        <h1>🎰 לוטו PRO V41</h1>
+        <h1>עריכת טופס</h1>
         
         <!-- בחירת סוג טופס -->
         <div class="section" data-editor-block="type">
-            <div class="section-title">📄 בחר סוג טופס</div>
+            <div class="section-title">בחר סוג טופס</div>
             <div class="form-selector">
-                <div class="form-option active" id="optLong" onclick="setFormType('long')">
-                    <div class="icon">📋</div>
+                <button class="form-option active" id="optLong" onclick="setFormType('long')">
                     <div class="title">לוטו רגיל</div>
                     <div class="desc">14 טבלאות</div>
                     <div class="desc"><span class="status-dot no-image" id="dotLong"></span>תמונה</div>
-                </div>
-                <div class="form-option" id="optShort" onclick="setFormType('short')">
-                    <div class="icon">📑</div>
+                </button>
+                <button class="form-option" id="optShort" onclick="setFormType('short')">
                     <div class="title">דאבל לוטו</div>
                     <div class="desc">10 טבלאות</div>
                     <div class="desc"><span class="status-dot no-image" id="dotShort"></span>תמונה</div>
-                </div>
+                </button>
             </div>
             <div class="grid-2" style="margin-top:10px;">
-                <button class="btn-small btn-primary" onclick="uploadFormImage()">📤 העלה תמונת טופס</button>
-                <button class="btn-small btn-secondary" onclick="toggleBg()">👁️ הצג/הסתר</button>
+                <button class="btn-small btn-primary" onclick="uploadFormImage()">העלה תמונת טופס</button>
+                <button class="btn-small btn-secondary" onclick="toggleBg()">הצג/הסתר</button>
             </div>
             <input type="file" id="fileFormImage" hidden accept="image/*" onchange="handleFormImage(this)">
         </div>
 
         <!-- בחירת טבלאות -->
         <div class="section" data-editor-block="tables">
-            <div class="section-title">📋 טבלאות <span style="font-size:10px; color:#888;">(לחץ=מצב, כפול=עריכה)</span></div>
+            <div class="section-title">טבלאות <small>לחיצה לשינוי מצב, כפולה לעריכה</small></div>
             <div id="tableSelectors" class="tables-grid"></div>
             <div class="grid-3" style="margin-top:8px;">
                 <button class="btn-small btn-success" onclick="toggleAllTables(1)">✓ הכל</button>
-                <button class="btn-small btn-secondary" onclick="toggleAllTables(0)">✗ כבוי</button>
-                <button class="btn-small btn-warning" onclick="toggleAllTables(2)">✋ ידני</button>
+                <button class="btn-small btn-secondary" onclick="toggleAllTables(0)">כבוי</button>
+                <button class="btn-small btn-warning" onclick="toggleAllTables(2)">ידני</button>
             </div>
         </div>
 
         <!-- מספרים -->
         <div class="section highlight" data-editor-block="numbers">
-            <div class="section-title">🔢 מספרים (למילוי אוטומטי)</div>
-            <textarea id="inputReg" placeholder="מספרים רגילים: 1,5,12,18,25,31..."></textarea>
-            <textarea id="inputStrong" placeholder="מספר חזק: 1,3,5,7..." style="height:30px; margin-top:5px;"></textarea>
+            <div class="section-title">מספרים (למילוי אוטומטי)</div>
+            <textarea aria-label="מספרים רגילים" id="inputReg" placeholder="מספרים רגילים: 1,5,12,18,25,31..."></textarea>
+            <textarea aria-label="מספרים חזקים" id="inputStrong" placeholder="מספר חזק: 1,3,5,7..." style="height:30px; margin-top:5px;"></textarea>
             <div class="grid-2" style="margin-top:5px;">
-                <button class="btn-small btn-primary" onclick="loadExcelFile('reg')">📂 אקסל רגיל</button>
-                <button class="btn-small" style="background:#9b59b6;color:white;" onclick="loadExcelFile('strong')">📂 אקסל חזק</button>
+                <button class="btn-small btn-primary" onclick="loadExcelFile('reg')">אקסל רגיל</button>
+                <button class="btn-small" onclick="loadExcelFile('strong')">אקסל חזק</button>
             </div>
             <div id="statusReg" class="status info">מוכן</div>
             <input type="file" id="fileReg" hidden accept=".xlsx,.xls" onchange="handleExcel(this, 'reg')">
@@ -810,10 +809,15 @@
             input.value = '';
         }
 
+        function readEditorSetting(key) {
+            try { return localStorage.getItem(key); }
+            catch (_) { return null; } // Storage may be disabled, use the normal unsaved defaults.
+        }
+
         function loadSavedImages() {
             // טען תמונות שמורות אם קיימות
-            const longImage = localStorage.getItem(STORAGE_KEYS.imageLong);
-            const shortImage = localStorage.getItem(STORAGE_KEYS.imageShort);
+            const longImage = readEditorSetting(STORAGE_KEYS.imageLong);
+            const shortImage = readEditorSetting(STORAGE_KEYS.imageShort);
             
             if (longImage || shortImage) {
                 console.log('נטענו תמונות שמורות');
@@ -825,8 +829,8 @@
         }
 
         function updateImageStatusDots() {
-            const hasLong = localStorage.getItem(STORAGE_KEYS.imageLong) !== null || Boolean(DEFAULT_FORM_IMAGES.long);
-            const hasShort = localStorage.getItem(STORAGE_KEYS.imageShort) !== null || Boolean(DEFAULT_FORM_IMAGES.short);
+            const hasLong = readEditorSetting(STORAGE_KEYS.imageLong) !== null || Boolean(DEFAULT_FORM_IMAGES.long);
+            const hasShort = readEditorSetting(STORAGE_KEYS.imageShort) !== null || Boolean(DEFAULT_FORM_IMAGES.short);
             
             document.getElementById('dotLong').classList.toggle('has-image', hasLong);
             document.getElementById('dotLong').classList.toggle('no-image', !hasLong);
@@ -988,7 +992,7 @@
             
             // טען תמונה שמורה
             const key = type === 'long' ? STORAGE_KEYS.imageLong : STORAGE_KEYS.imageShort;
-            const savedImage = localStorage.getItem(key);
+            const savedImage = readEditorSetting(key);
             if (savedImage) {
                 setFormImage(savedImage);
             } else {
@@ -1014,13 +1018,14 @@
                 state.tables[i] = 1;
                 state.tickets[i] = null;
                 
-                const btn = document.createElement('div');
+                const btn = document.createElement('button');
                 btn.className = 'tbl-btn on';
                 btn.innerHTML = `${i+1}<span class="edit-icon">✏️</span>`;
                 btn.setAttribute('data-idx', i);
                 
                 btn.onclick = (e) => {
-                    if (e.detail === 1) {
+                    if (e.detail === 0) cycleTableState(i);
+                    else if (e.detail === 1) {
                         setTimeout(() => {
                             if (!btn.dataset.dblclick) cycleTableState(i);
                             btn.dataset.dblclick = '';
@@ -1068,7 +1073,7 @@
             const numGrid = document.getElementById('numbersGrid');
             numGrid.innerHTML = '';
             for (let n = 1; n <= CONFIG.MAIN_MAX; n++) {
-                const btn = document.createElement('div');
+                const btn = document.createElement('button');
                 btn.className = 'num-btn';
                 btn.textContent = n;
                 btn.setAttribute('data-num', n);
@@ -1084,7 +1089,7 @@
             const strongGrid = document.getElementById('strongGrid');
             strongGrid.innerHTML = '';
             for (let n = 1; n <= CONFIG.STRONG_MAX; n++) {
-                const btn = document.createElement('div');
+                const btn = document.createElement('button');
                 btn.className = 'strong-btn';
                 btn.textContent = n;
                 btn.setAttribute('data-strong', n);
@@ -1822,8 +1827,8 @@
         }
 
         function loadCalibration() {
-            const saved = localStorage.getItem(STORAGE_KEYS.calibration + ':' + state.formType)
-                || localStorage.getItem(STORAGE_KEYS.calibration);
+            const saved = readEditorSetting(STORAGE_KEYS.calibration + ':' + state.formType)
+                || readEditorSetting(STORAGE_KEYS.calibration);
             if (!saved) return;
             
             try {

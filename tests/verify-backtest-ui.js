@@ -31,9 +31,6 @@ const required = [
 ];
 for (const token of required) assert.ok(html.includes(token), `Missing Backtest UI contract: ${token}`);
 
-assert.ok(/function canPinForm\(source, mode\)[\s\S]*policy\.validated === true/.test(html));
-assert.ok(/function pinForm\(source, mode\)[\s\S]*getFormSet\(source, mode\)/.test(html));
-
 const scripts = [...html.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/gi)]
   .map(match => match[1]);
 for (const script of scripts) new Function(script);
@@ -119,6 +116,27 @@ const changedRows = rows.map(draw => ({ ...draw, numbers: draw.numbers.slice() }
 changedRows[0].strong = changedRows[0].strong === 7 ? 6 : 7;
 context.__changedRows = changedRows;
 assert.strictEqual(vm.runInContext('loadCompatibleBacktestCache(__changedRows)', context), null);
+
+// Neither policy branch may silently pin the baseline when improved rows are stale or absent.
+const beforePins = storage.getItem('lottoPinnedFormsV2');
+for (const validated of [true, false]) {
+  context.__candidate = JSON.parse(JSON.stringify(result));
+  context.__candidate.policies.main.validated = validated;
+  vm.runInContext(`
+    currentData = selectedData = __rows; lastAnalysis = {}; analysisPhase = 'ready'; analyzedRange = '';
+    currentBacktestResult = __candidate;
+    baselineForms.main = __candidate.currentForms.form2;
+    optimizedForms.main = __candidate.currentForms.main;
+  `, context);
+  assert.equal(vm.runInContext("canPinForm('main','improved')", context), validated);
+  assert.equal(vm.runInContext("canPinManually('main')", context), !validated);
+  for (const invalidate of ['selectedData = __changedRows', 'selectedData = __rows; optimizedForms.main = null']) {
+    vm.runInContext(invalidate, context);
+    assert.equal(vm.runInContext("pinForm('main','improved')", context), false);
+    assert.equal(storage.getItem('lottoPinnedFormsV2'), beforePins);
+  }
+}
+vm.runInContext('currentBacktestResult = null; lastAnalysis = null; analysisPhase = "idle";', context);
 
 const key = vm.runInContext('getBacktestCacheKey(__rows)', context);
 const corruptResult = JSON.parse(JSON.stringify(result));

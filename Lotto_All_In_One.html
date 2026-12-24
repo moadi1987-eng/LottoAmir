@@ -3,418 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🎰 מערכת לוטו מלאה - מילוי + ניתוח</title>
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&display=swap');
-
-        /* ===== Design Tokens - Dark Pro (תואם למנתח) ===== */
-        :root {
-            --app-height: 100vh;
-            --header-height: 78px;
-            --rail-width: 104px;
-            --mobile-rail-height: 64px;
-            --bg: #0b1120;
-            --bg-elevated: #141d2f;
-            --bg-card: #1a2439;
-            --bg-hover: #22304d;
-            --border: #2d3a54;
-            --text: #e2e8f0;
-            --text-muted: #94a3b8;
-            --text-subtle: #64748b;
-            --accent: #8b5cf6;
-            --accent-hover: #a78bfa;
-            --accent-glow: rgba(139, 92, 246, 0.25);
-            --accent-subtle: rgba(139, 92, 246, 0.12);
-            --success: #10b981;
-            --danger: #ef4444;
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-
-        html, body {
-            height: 100%;
-        }
-
-        body {
-            font-family: 'Assistant', sans-serif;
-            background: var(--bg);
-            height: var(--app-height);
-            min-height: var(--app-height);
-            color: var(--text);
-            overflow-x: hidden;
-            overflow-y: hidden;
-        }
-
-        /* ========== MAIN HEADER - קומפקטי ונקי ========== */
-        .main-header {
-            background: var(--bg-elevated);
-            border-bottom: 1px solid var(--border);
-            color: var(--text);
-            text-align: center;
-            padding: 10px 16px 12px;
-            position: sticky;
-            top: 0;
-            z-index: 1000;
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-        }
-
-        .main-header h1 {
-            font-size: 17px;
-            font-weight: 800;
-            margin-bottom: 1px;
-            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            letter-spacing: -0.3px;
-        }
-
-        .main-header p {
-            font-size: 11px;
-            color: var(--text-muted);
-            margin-bottom: 10px;
-        }
-
-        .main-header .nav-buttons {
-            display: flex;
-            justify-content: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .main-header .nav-btn {
-            padding: 7px 16px;
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            color: var(--text);
-            border-radius: 7px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s;
-            font-family: inherit;
-            min-height: 38px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            white-space: nowrap;
-        }
-        .main-header .nav-btn:hover {
-            background: var(--bg-hover);
-            border-color: var(--accent);
-            color: var(--accent-hover);
-        }
-        .main-header .nav-btn.primary {
-            background: var(--accent);
-            border-color: var(--accent);
-            color: white;
-        }
-        .main-header .nav-btn.active {
-            background: var(--accent);
-            border-color: var(--accent-hover);
-            color: white;
-            box-shadow: 0 4px 12px var(--accent-glow);
-        }
-        .main-header .nav-btn.primary:hover {
-            background: var(--accent-hover);
-            color: white;
-            box-shadow: 0 4px 12px var(--accent-glow);
-        }
-
-        /* ========== CONTAINER ========== */
-        .content-wrapper {
-            padding: 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-            width: 100%;
-            max-width: none;
-            height: calc(var(--app-height) - var(--header-height));
-            margin: 0 auto;
-            overflow: hidden;
-        }
-
-        body.shell-analyzer-active .content-wrapper {
-            padding-right: calc(var(--rail-width) + 16px);
-        }
-
-        /* ========== SECTION STYLING ========== */
-        .section-container {
-            display: none;
-            background: var(--bg-elevated);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 12px;
-            overflow: hidden;
-            scroll-margin-top: 86px;
-            min-height: 0;
-            height: 100%;
-        }
-
-        .section-container.is-active {
-            display: flex;
-            flex-direction: column;
-        }
-
-        .section-title {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            color: var(--text);
-            padding: 6px 10px 10px;
-            text-align: right;
-            font-size: 13px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
-            border-bottom: 1px solid var(--border);
-            margin-bottom: 12px;
-        }
-        .section-title::before {
-            content: '';
-            width: 3px;
-            height: 14px;
-            background: var(--accent);
-            border-radius: 2px;
-        }
-        .section-title.analyzer::before {
-            background: var(--success);
-        }
-
-        /* ========== IFRAME POLISH ========== */
-        iframe {
-            border-radius: 8px;
-        }
-
-        .app-frame {
-            display: block;
-            width: 100%;
-            max-width: 100%;
-            flex: 1 1 auto;
-            height: auto !important;
-            min-height: 0 !important;
-            overflow: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        .analyzer-rail {
-            position: fixed;
-            top: calc(var(--header-height) + 12px);
-            right: 10px;
-            bottom: 12px;
-            width: var(--rail-width);
-            display: none;
-            flex-direction: column;
-            gap: 7px;
-            padding: 8px;
-            background: rgba(20, 29, 47, 0.92);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            box-shadow: 0 10px 32px rgba(0,0,0,0.32);
-            z-index: 900;
-            overflow-y: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-        body.shell-analyzer-active .analyzer-rail {
-            display: flex;
-        }
-        .analyzer-rail-btn {
-            min-height: 40px;
-            padding: 7px 6px;
-            background: var(--bg-card);
-            color: var(--text);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            cursor: pointer;
-            font-family: inherit;
-            font-size: 11px;
-            font-weight: 700;
-            line-height: 1.15;
-            transition: all 0.15s;
-        }
-        .analyzer-rail-btn:hover,
-        .analyzer-rail-btn.active {
-            background: var(--accent);
-            border-color: var(--accent-hover);
-            color: white;
-            box-shadow: 0 4px 12px var(--accent-glow);
-        }
-
-        /* ========== NOTIFICATION ========== */
-        .transfer-notification {
-            position: fixed;
-            top: 16px;
-            right: 16px;
-            background: var(--bg-card);
-            border: 1px solid var(--success);
-            padding: 16px 18px;
-            border-radius: 10px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
-            z-index: 9999;
-            transform: translateX(400px);
-            transition: transform 0.3s;
-            max-width: 340px;
-        }
-        .transfer-notification.show { transform: translateX(0); }
-        .transfer-notification h3 {
-            color: var(--success);
-            font-size: 15px;
-            font-weight: 700;
-            margin-bottom: 6px;
-        }
-        .transfer-notification p {
-            color: var(--text-muted);
-            font-size: 13px;
-            margin-bottom: 10px;
-        }
-        .transfer-notification button {
-            width: 100%;
-            padding: 9px;
-            background: var(--success);
-            color: white;
-            border: none;
-            border-radius: 7px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.15s;
-            font-family: inherit;
-            font-size: 13px;
-        }
-        .transfer-notification button:hover { filter: brightness(1.1); }
-
-        /* ========== SCROLL BUTTON ========== */
-        .scroll-btn {
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            width: 44px;
-            height: 44px;
-            background: var(--accent);
-            color: white;
-            border: 1px solid var(--accent-hover);
-            border-radius: 50%;
-            font-size: 18px;
-            cursor: pointer;
-            box-shadow: 0 4px 20px var(--accent-glow);
-            display: none;
-            z-index: 999;
-            transition: all 0.15s;
-        }
-        .scroll-btn.show {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .scroll-btn:hover {
-            background: var(--accent-hover);
-            transform: translateY(-2px);
-        }
-
-        /* ===== Scrollbar ===== */
-        ::-webkit-scrollbar { width: 10px; height: 10px; }
-        ::-webkit-scrollbar-track { background: var(--bg); }
-        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; }
-        ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
-
-        ::selection { background: var(--accent); color: white; }
-
-        /* ===== MOBILE RESPONSIVE ===== */
-        @media (max-width: 768px) {
-            .main-header { padding: calc(8px + env(safe-area-inset-top)) 10px 10px; }
-            .main-header h1 { font-size: 14px; }
-            .main-header p { font-size: 10px; margin-bottom: 8px; }
-            .main-header .nav-buttons {
-                display: grid;
-                grid-template-columns: repeat(4, minmax(0, 1fr));
-                gap: 6px;
-                width: min(100%, 520px);
-                margin: 0 auto;
-            }
-            .main-header .nav-btn {
-                width: 100%;
-                min-height: 42px;
-                padding: 7px 10px;
-                font-size: 11px;
-            }
-
-            .content-wrapper {
-                height: calc(var(--app-height) - var(--header-height));
-                padding: 8px;
-                gap: 10px;
-            }
-            body.shell-analyzer-active .content-wrapper {
-                padding-right: 8px;
-                padding-bottom: calc(var(--mobile-rail-height) + 8px);
-            }
-            .section-container { padding: 7px; border-radius: 8px; scroll-margin-top: 118px; }
-            .section-title { font-size: 12px; padding: 4px 8px 8px; margin-bottom: 8px; }
-
-            #formIframe,
-            #analyzerIframe {
-                height: auto !important;
-                min-height: 0 !important;
-            }
-
-            .transfer-notification {
-                top: 8px;
-                right: 8px;
-                left: 8px;
-                max-width: none;
-                padding: 12px 14px;
-                transform: translateY(-200%);
-            }
-            .transfer-notification.show { transform: translateY(0); }
-            .transfer-notification h3 { font-size: 14px; }
-            .transfer-notification p { font-size: 12px; }
-
-            .scroll-btn {
-                width: 40px;
-                height: 40px;
-                bottom: 14px;
-                right: 14px;
-                font-size: 16px;
-            }
-
-            .analyzer-rail {
-                top: auto;
-                right: 0;
-                left: 0;
-                bottom: 0;
-                width: auto;
-                min-height: var(--mobile-rail-height);
-                flex-direction: row;
-                gap: 6px;
-                padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-                border-right: 0;
-                border-left: 0;
-                border-bottom: 0;
-                border-radius: 10px 10px 0 0;
-                overflow-x: auto;
-                overflow-y: hidden;
-            }
-            .analyzer-rail-btn {
-                flex: 0 0 auto;
-                min-width: 78px;
-                min-height: 42px;
-                padding: 7px 10px;
-                white-space: nowrap;
-            }
-        }
-
-        @media (max-width: 480px) {
-            .main-header h1 { font-size: 13px; }
-            .main-header p { display: none; }
-            .main-header .nav-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .main-header .nav-btn { width: 100%; }
-            #formIframe,
-            #analyzerIframe {
-                height: auto !important;
-                min-height: 0 !important;
-            }
-        }
-    </style>
+    <title>LottoAmir · תוצאות וטפסים</title>
+    <script src="lotto-panels.js"></script>
+    <link rel="stylesheet" href="lotto-panels.css" media="screen">
+    <link rel="stylesheet" href="lotto-learning.css?v=20261224-home1" media="screen">
+    <link rel="stylesheet" href="lotto-dashboard.css?v=20261224-home1" media="screen">
     <style>
         #nativePrintSheet { display: none; }
         @media print {
@@ -428,199 +21,153 @@
         }
     </style>
 </head>
-<body>
-    <!-- Main Header -->
-    <div class="main-header">
-        <h1>🎰 מערכת לוטו מלאה ALL-IN-ONE</h1>
-        <p>מילוי טפסים אוטומטי + ניתוח תוצאות מתקדם במקום אחד!</p>
-        <div class="nav-buttons">
-            <button class="nav-btn primary active" id="navFormBtn" onclick="setActiveSection('form')" aria-pressed="true">📝 טפסים</button>
-            <button class="nav-btn" id="navAnalyzerBtn" onclick="setActiveSection('analyzer')" aria-pressed="false">📊 ניתוח</button>
-            <button class="nav-btn" id="navBacktestBtn" onclick="openBacktestView()" aria-pressed="false">📈 Backtest</button>
-            <button class="nav-btn print-nav" id="navPrintBtn" onclick="printForm()">🖨️ PDF להדפסה</button>
+<body class="shell">
+    <header class="main-header">
+        <span class="brand" dir="ltr"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#7857f3"/><path d="M12 10v14a4 4 0 0 0 4 4h14" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"/><circle cx="26" cy="15" r="6" fill="white"/><circle cx="22" cy="11" r="2" fill="#d5c8ff"/></svg>Lotto<span>Amir</span></span>
+        <nav class="nav-buttons" aria-label="ניווט ראשי">
+            <button class="nav-btn" id="navHomeBtn" onclick="setActiveSection('home')" aria-pressed="true">
+                <svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10H15v-7H9v7H3Z"/></svg>בית</button>
+            <button class="nav-btn" id="navPinBtn" data-target="pinnedFutureCard" onclick="goToAnalyzerSection('pinnedFutureCard')">
+                <svg viewBox="0 0 24 24"><path d="M6 3H18M8 3v6l-4 5v1h16v-1l-4-5V3M12 15v6"/></svg>PIN</button>
+            <button class="nav-btn" id="navLearnerBtn" data-target="learningExperimentCard" onclick="goToAnalyzerSection('learningExperimentCard')">
+                <svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7"/></svg>טופס לומד</button>
+            <button class="nav-btn" id="navAnalyzerBtn" onclick="setActiveSection('analyzer')">
+                <svg viewBox="0 0 24 24"><path d="M4 20V9m8 11V4m8 16v-7"/></svg>ניתוח</button>
+            <button class="nav-btn" id="navFormBtn" onclick="setActiveSection('form')">
+                <svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM9 9h6m-6 4h6m-6 4h3"/></svg>טפסים</button>
+        </nav>
+        <div class="shortcuts">
+            <button id="navBacktestBtn" onclick="openBacktestView()"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7m7-10v5l3 2"/></svg>Backtest</button>
+            <button id="navPrintBtn" onclick="printForm()" aria-label="PDF להדפסה"><svg viewBox="0 0 24 24"><path d="M7 8V3h10v5m0 9h4V8H3v9h4m0-4h10v8H7z"/></svg>PDF</button>
         </div>
-    </div>
-
-    <nav class="analyzer-rail" id="analyzerRail" aria-label="ניווט ניתוח תוצאות">
-        <button type="button" class="analyzer-rail-btn" data-target="comparisonCard" onclick="goToAnalyzerSection('comparisonCard')">🎯 השוואה</button>
-        <button type="button" class="analyzer-rail-btn" data-target="combosCard" onclick="goToAnalyzerSection('combosCard')">✨ קומבינציות</button>
-        <button type="button" class="analyzer-rail-btn" data-target="backtestWorkspace" onclick="openBacktestView()">📈 Backtest</button>
-        <button type="button" class="analyzer-rail-btn" data-target="combosForm2Card" onclick="goToAnalyzerSection('combosForm2Card')">📋 טופס 2</button>
-        <button type="button" class="analyzer-rail-btn" data-target="statsCard" onclick="goToAnalyzerSection('statsCard')">📊 סטטיסטיקות</button>
-        <button type="button" class="analyzer-rail-btn" data-target="hotCard" onclick="goToAnalyzerSection('hotCard')">🔥 חמים</button>
-        <button type="button" class="analyzer-rail-btn" data-target="pairsCard" onclick="goToAnalyzerSection('pairsCard')">🤝 זוגות</button>
-        <button type="button" class="analyzer-rail-btn" data-target="tripletsCard" onclick="goToAnalyzerSection('tripletsCard')">🎲 טריפלטים</button>
-        <button type="button" class="analyzer-rail-btn" data-target="quartetsCard" onclick="goToAnalyzerSection('quartetsCard')">🎯 רביעיות</button>
-        <button type="button" class="analyzer-rail-btn" data-target="pinnedFutureCard" onclick="goToAnalyzerSection('pinnedFutureCard')">📌 PIN</button>
-        <button type="button" class="analyzer-rail-btn" data-target="learningExperimentCard" onclick="goToAnalyzerSection('learningExperimentCard')">טופס לומד</button>
+    </header>
+    <nav class="analyzer-rail" id="analyzerRail" aria-label="ניווט ניתוח תוצאות" hidden>
+        <button data-target="comparisonCard" onclick="goToAnalyzerSection('comparisonCard')">השוואה</button>
+        <button data-target="combosCard" onclick="goToAnalyzerSection('combosCard')">טופס ראשון</button>
+        <button data-target="combosForm2Card" onclick="goToAnalyzerSection('combosForm2Card')">טופס שני</button>
+        <button data-target="backtestWorkspace" onclick="openBacktestView()">Backtest</button>
+        <button data-target="statsCard" onclick="goToAnalyzerSection('statsCard')">סטטיסטיקות</button>
+        <button data-target="hotCard" onclick="goToAnalyzerSection('hotCard')">חמים</button>
+        <button data-target="pairsCard" onclick="goToAnalyzerSection('pairsCard')">זוגות</button>
+        <button data-target="tripletsCard" onclick="goToAnalyzerSection('tripletsCard')">שלישיות</button>
+        <button data-target="quartetsCard" onclick="goToAnalyzerSection('quartetsCard')">רביעיות</button>
     </nav>
-    
-    <!-- Transfer Notification -->
-    <div class="transfer-notification" id="transferNotification">
-        <h3>✅ הקומבינציה הועברה!</h3>
-        <p id="transferText">המספרים נשלחו לטופס למעלה</p>
-        <button onclick="closeNotification()">הבנתי</button>
+    <div class="transfer-notification" id="transferNotification" role="status">
+        <p id="transferText"></p>
+        <button onclick="closeNotification()">סגירה</button>
     </div>
-    
-    <!-- Scroll to Top Button -->
-    <button class="scroll-btn" id="scrollTopBtn" onclick="scrollToTop()">⬆️</button>
-    
-    <div class="content-wrapper">
-        <!-- ========== FORM FILLER SECTION ========== -->
-        <div id="formSection" class="section-container is-active">
-            <div class="section-title">📝 מילוי טפסים אוטומטי</div>
-            <iframe
-                src="Lottery_V41_Final.html?print=a4"
-                class="app-frame form-frame"
-                style="width: 100%; height: 1200px; border: none; border-radius: 10px; background: white;"
-                id="formIframe"
-            ></iframe>
-        </div>
-        
-        <!-- ========== ANALYZER SECTION ========== -->
-        <div id="analyzerSection" class="section-container">
-            <div class="section-title analyzer">📊 ניתוח תוצאות מתקדם</div>
-            <iframe 
-                src="lotto_analyzer.html?v=20261217-prizes1"
-                class="app-frame analyzer-frame"
-                style="width: 100%; height: 1000px; border: none; border-radius: 10px;"
-                id="analyzerIframe"
-            ></iframe>
-        </div>
-    </div>
-    
+    <main>
+        <section id="homeSection">
+            <div class="dashboard">
+                <section class="draw-hero" aria-labelledby="drawTitle">
+                    <div class="lotto-panel-visible">
+                        <h1 id="drawTitle">ההגרלה האחרונה</h1>
+                        <p id="drawMeta" aria-live="polite">טוען את נתוני האתר…</p>
+                    </div>
+                    <div id="drawBalls" dir="ltr"></div>
+                </section>
+                <div class="dashboard-grid">
+                    <section class="home-card tickets">
+                        <header class="lotto-panel-visible"><h2>הטפסים המקובעים</h2>
+                            <button onclick="goToAnalyzerSection('pinnedFutureCard')">היסטוריית PIN ←</button>
+                        </header>
+                        <div id="homePins" class="lotto-panel-visible"></div>
+                        <div class="card-actions">
+                            <button class="solid" onclick="goToAnalyzerSection('combosCard')">קיבוע טופס ראשון</button>
+                            <button onclick="goToAnalyzerSection('combosForm2Card')">קיבוע טופס שני</button>
+                        </div>
+                    </section>
+                    <section class="home-card learner">
+                        <header class="lotto-panel-visible"><h2>הטופס הלומד</h2>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7"/></svg>
+                        </header>
+                        <div data-learner class="lotto-panel-visible"></div>
+                        <div class="card-actions"><button onclick="goToAnalyzerSection('learningExperimentCard')">לטופס הלומד ←</button></div>
+                    </section>
+                </div>
+                <p class="home-note">סכומי הזכייה מחושבים ללוטו רגיל לפני מס, ואינם אישור לשליחת טופס או לתשלום.</p>
+            </div>
+        </section>
+        <section id="formSection" hidden>
+            <iframe src="Lottery_V41_Final.html?print=a4&amp;v=20261224-home1" title="מילוי והדפסת טפסים" id="formIframe"></iframe>
+        </section>
+        <section id="analyzerSection" hidden>
+            <iframe src="lotto_analyzer.html?v=20261224-home1" title="ניתוח ומעקב" id="analyzerIframe"></iframe>
+        </section>
+    </main>
+    <script src="lotto-dashboard.js?v=20261224-home1"></script>
     <script>
-        // ========== GLOBAL FUNCTIONS ==========
-        let activeShellSection = 'form';
+        let activeShellSection = 'home';
         let requestedAnalyzerWorkspace = 'analysis';
         let pendingAnalyzerSection = null;
-        let analyzerNavigationVersion = 0;
-
-        function updateViewportMetrics() {
-            const viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-            const header = document.querySelector('.main-header');
-            const headerHeight = header ? Math.ceil(header.getBoundingClientRect().height) : 78;
-            document.documentElement.style.setProperty('--app-height', `${Math.round(viewportHeight)}px`);
-            document.documentElement.style.setProperty('--header-height', `${headerHeight}px`);
-        }
-
-        function setEmbeddedAnalyzerMode() {
-            const analyzerIframe = document.getElementById('analyzerIframe');
-            if (!analyzerIframe || !analyzerIframe.contentWindow) return;
-
-            try {
-                analyzerIframe.contentWindow.document.body.classList.add('embedded-shell');
-            } catch (e) {
-                console.log('Analyzer embed mode skipped:', e);
-            }
-        }
+        const analyzerFrame = document.getElementById('analyzerIframe');
+        const navMap = {
+            home: document.getElementById('navHomeBtn'),
+            pins: document.getElementById('navPinBtn'),
+            learner: document.getElementById('navLearnerBtn'),
+            analyzer: document.getElementById('navAnalyzerBtn'),
+            form: document.getElementById('navFormBtn'),
+            backtest: document.getElementById('navBacktestBtn')
+        };
 
         function showChildAnalyzerWorkspace(mode) {
-            requestedAnalyzerWorkspace = mode === 'backtest' ? 'backtest' : 'analysis';
-            const analyzerIframe = document.getElementById('analyzerIframe');
-            if (!analyzerIframe || !analyzerIframe.contentWindow) return;
-            if (typeof analyzerIframe.contentWindow.setAnalyzerWorkspace === 'function') {
-                if (requestedAnalyzerWorkspace === 'backtest') analyzerIframe.contentWindow.setAnalyzerWorkspace('backtest');
-                else analyzerIframe.contentWindow.setAnalyzerWorkspace('analysis');
-            }
-        }
-
-        function handleAnalyzerLoad() {
-            setEmbeddedAnalyzerMode();
-            showChildAnalyzerWorkspace(requestedAnalyzerWorkspace);
-            if (activeShellSection === 'analyzer' && requestedAnalyzerWorkspace === 'analysis') focusPendingAnalyzerSection();
-        }
-
-        function setActiveRailButton(sectionId) {
-            document.querySelectorAll('.analyzer-rail-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.target === sectionId);
-            });
-        }
-
-        function setActiveSection(section, options) {
-            options = options || {};
-            analyzerNavigationVersion++;
-            pendingAnalyzerSection = null;
-            const normalized = ['analyzer', 'backtest'].includes(section) ? 'analyzer' : 'form';
-            const activeNav = options.navTarget || (section === 'backtest' ? 'backtest' : normalized);
-            activeShellSection = normalized;
-            document.body.classList.toggle('shell-analyzer-active', normalized === 'analyzer');
-
-            document.getElementById('formSection').classList.toggle('is-active', normalized === 'form');
-            document.getElementById('analyzerSection').classList.toggle('is-active', normalized === 'analyzer');
-
-            const navMap = {
-                form: document.getElementById('navFormBtn'),
-                analyzer: document.getElementById('navAnalyzerBtn'),
-                backtest: document.getElementById('navBacktestBtn')
-            };
-
-            Object.keys(navMap).forEach(key => {
-                const btn = navMap[key];
-                if (!btn) return;
-                const isActive = key === activeNav;
-                btn.classList.toggle('active', isActive);
-                btn.classList.toggle('primary', isActive);
-                btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-            });
-
-            updateViewportMetrics();
-            if (normalized === 'analyzer') {
-                setEmbeddedAnalyzerMode();
-                showChildAnalyzerWorkspace(section === 'backtest' ? 'backtest' : 'analysis');
-            }
-            if (section === 'analyzer' && !options.preserveScroll) setActiveRailButton('');
-            if (!options.preserveScroll) {
-                window.scrollTo({ top: 0, behavior: options.smooth ? 'smooth' : 'auto' });
-            }
-        }
-
-        function goToAnalyzerSection(sectionId, navTarget) {
-            setActiveSection('analyzer', { preserveScroll: true, navTarget: navTarget || 'analyzer' });
-            setActiveRailButton(sectionId);
-            pendingAnalyzerSection = sectionId;
-            const navigationVersion = analyzerNavigationVersion;
-            setTimeout(() => { if (navigationVersion === analyzerNavigationVersion) focusPendingAnalyzerSection(); }, 180);
+            const child = analyzerFrame.contentWindow;
+            if (child.document.URL !== analyzerFrame.src || !child.setAnalyzerWorkspace) return;
+            child.document.body.classList.add('embedded-shell');
+            if (mode === 'backtest') child.setAnalyzerWorkspace('backtest');
+            else if (mode === 'analysis') child.setAnalyzerWorkspace('analysis');
+            else child.setAnalyzerWorkspace(mode);
+            if (pendingAnalyzerSection) focusPendingAnalyzerSection();
+            else if (activeShellSection === 'analyzer') child.scrollTo({ top: 0, behavior: 'instant' });
         }
 
         function focusPendingAnalyzerSection() {
-            if (!pendingAnalyzerSection || activeShellSection !== 'analyzer' || requestedAnalyzerWorkspace !== 'analysis') return;
-            const analyzerIframe = document.getElementById('analyzerIframe');
-            const child = analyzerIframe?.contentWindow;
-            try {
-                // A pending navigation can leave the previous, fully loaded document accessible.
-                if (child?.document.URL.split('#')[0] !== analyzerIframe.src.split('#')[0]) return;
-                const target = child?.document.getElementById(pendingAnalyzerSection);
-                if (!target || child.document.readyState === 'loading') return;
-                if (typeof child.scrollToSection === 'function') child.scrollToSection(pendingAnalyzerSection);
-                else { target.tabIndex = -1; target.focus({ preventScroll: true }); target.scrollIntoView({ block: 'start' }); }
-                if (child.document.activeElement === target) pendingAnalyzerSection = null;
-            } catch (e) { console.log('Analyzer section focus skipped:', e); }
+            const child = analyzerFrame.contentWindow;
+            if (child.document.URL !== analyzerFrame.src || !pendingAnalyzerSection) return;
+            const target = child.document.getElementById(pendingAnalyzerSection);
+            if (!target?.getClientRects().length) return; // Results are still loading or hidden.
+            if (child.scrollToSection(pendingAnalyzerSection)) pendingAnalyzerSection = null;
+        }
+
+        function handleAnalyzerLoad() {
+            const child = analyzerFrame.contentWindow;
+            child.addEventListener('dashboardchange', refreshDashboard);
+            child.addEventListener('dashboardchange', focusPendingAnalyzerSection);
+            showChildAnalyzerWorkspace(requestedAnalyzerWorkspace);
+            refreshDashboard();
+        }
+
+        function refreshDashboard() {
+            if (activeShellSection === 'home') renderDashboard(analyzerFrame.contentWindow.getDashboardSnapshot?.());
+        }
+
+        function setActiveSection(section, target) {
+            activeShellSection = ['home', 'form'].includes(section) ? section : 'analyzer';
+            requestedAnalyzerWorkspace = ['pins', 'learner', 'backtest'].includes(section) ? section : 'analysis';
+            pendingAnalyzerSection = typeof target === 'string' ? target : null;
+            for (const name of ['home', 'form', 'analyzer']) {
+                document.getElementById(name + 'Section').hidden = name !== activeShellSection;
+            }
+            for (const [key, btn] of Object.entries(navMap)) {
+                btn.setAttribute('aria-pressed', String(key === section));
+            }
+            document.getElementById('analyzerRail').hidden = !['analyzer', 'backtest'].includes(section);
+            for (const button of document.querySelectorAll('#analyzerRail button')) {
+                button.setAttribute('aria-pressed', String(button.dataset.target === target));
+            }
+            if (activeShellSection === 'analyzer') showChildAnalyzerWorkspace(requestedAnalyzerWorkspace);
+            refreshDashboard();
+        }
+
+        function goToAnalyzerSection(sectionId) {
+            const routes = { learningExperimentCard: 'learner', pinnedFutureCard: 'pins' };
+            setActiveSection(routes[sectionId] || 'analyzer', sectionId);
         }
 
         function openBacktestView() {
-            setActiveSection('backtest', { preserveScroll: true, navTarget: 'backtest' });
-            setActiveRailButton('backtestWorkspace');
-            const navigationVersion = analyzerNavigationVersion;
-            setTimeout(function focusBacktestWorkspace() {
-                if (navigationVersion === analyzerNavigationVersion) showChildAnalyzerWorkspace('backtest');
-            }, 180);
+            setActiveSection('backtest', 'backtestWorkspace');
         }
-        
-        // Scroll to section
-        function scrollToSection(section) {
-            if (section === 'analyzer') {
-                setActiveSection('analyzer', { smooth: true });
-            } else {
-                setActiveSection('form', { smooth: true });
-            }
-        }
-        
-        // Scroll to top
-        function scrollToTop() {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-        
+
         function printForm() {
             try {
                 const form = document.getElementById('formIframe').contentWindow;
@@ -628,7 +175,7 @@
                     alert('הטופס עדיין נטען. נסו להדפיס שוב בעוד רגע.');
                     return;
                 }
-                setActiveSection('form', { preserveScroll: true });
+                setActiveSection('form');
                 form.printFilledForm();
             } catch (e) {
                 console.log('Print error:', e);
@@ -668,24 +215,11 @@
             bindEditorPrintShortcut();
         }
         
-        // Show/hide scroll button
-        window.addEventListener('scroll', () => {
-            const scrollBtn = document.getElementById('scrollTopBtn');
-            if (window.scrollY > 500) {
-                scrollBtn.classList.add('show');
-            } else {
-                scrollBtn.classList.remove('show');
-            }
-        });
-        
         // Transfer numbers from analyzer to form
         function transferToForm(numbers, strong) {
-            // Store in localStorage
-            localStorage.setItem('lottoTransfer', JSON.stringify({
-                numbers: numbers,
-                strong: strong,
-                timestamp: Date.now()
-            }));
+            try {
+                localStorage.setItem('lottoTransfer', JSON.stringify({ numbers, strong, timestamp: Date.now() }));
+            } catch (_) { /* The mounted editor can still receive the transfer directly. */ }
             
             // Show notification
             const notification = document.getElementById('transferNotification');
@@ -695,7 +229,7 @@
             
             // Scroll to form
             setTimeout(() => {
-                setActiveSection('form', { smooth: true });
+                setActiveSection('form');
             }, 1000);
             
             // Auto-close notification
@@ -750,7 +284,7 @@
             
             // Scroll to form
             setTimeout(() => {
-                setActiveSection('form', { smooth: true });
+                setActiveSection('form');
             }, 500);
             
             // Auto-close notification
@@ -759,18 +293,9 @@
             }, 4000);
         }
         
-        // Initialize system
-        updateViewportMetrics();
-        setActiveSection(activeShellSection, { preserveScroll: true });
-        document.getElementById('analyzerIframe').addEventListener('load', handleAnalyzerLoad);
-        window.addEventListener('resize', updateViewportMetrics);
-        window.addEventListener('orientationchange', updateViewportMetrics);
-        if (window.visualViewport) {
-            window.visualViewport.addEventListener('resize', updateViewportMetrics);
-            window.visualViewport.addEventListener('scroll', updateViewportMetrics);
-        }
-        window.addEventListener('load', updateViewportMetrics);
-        console.log('🎰 Lotto All-In-One System Ready!');
+        analyzerFrame.addEventListener('load', handleAnalyzerLoad);
+        setActiveSection('home');
+        if (analyzerFrame.contentWindow.getDashboardSnapshot) handleAnalyzerLoad();
     </script>
 </body>
 </html>
