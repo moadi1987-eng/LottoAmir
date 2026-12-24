@@ -2090,31 +2090,29 @@
         }
 
         function canPinForm(source, mode) {
-            if (!['main', 'form2'].includes(source) || !['baseline', 'improved'].includes(mode)) {
-                return false;
+            if (mode === 'improved') {
+                return currentBacktestResult?.policies?.[source]?.validated === true
+                    && hasCurrentImprovedPinCandidate(source);
             }
-            if (!currentData || currentData.length === 0 || !lastAnalysis) return false;
-            const rows = getFormSet(source, mode);
-            if (!rows || rows.length === 0) return false;
-            if (mode === 'baseline') return true;
-            if (currentBacktestRunId || currentBacktestWorker) return false;
-            const policy = currentBacktestResult && currentBacktestResult.policies
-                ? currentBacktestResult.policies[source]
-                : null;
-            return Boolean(policy && policy.validated === true && optimizedForms[source]);
+            return mode === 'baseline' && ['main', 'form2'].includes(source)
+                && Boolean(currentData?.length && lastAnalysis && baselineForms[source]?.length);
         }
 
         function canPinManually(source) {
+            return currentBacktestResult?.policies?.[source]?.validated === false
+                && hasCurrentImprovedPinCandidate(source);
+        }
+
+        function hasCurrentImprovedPinCandidate(source) {
             if (!['main', 'form2'].includes(source) || !currentData?.length || !lastAnalysis) return false;
             if (analysisPhase !== 'ready' || currentBacktestRunId || currentBacktestWorker) return false;
             if (analyzedRange !== document.getElementById('rowSelection').value.trim()) return false;
             const result = currentBacktestResult;
             const policy = result?.policies?.[source];
-            if (policy?.validated !== false || !policy.sampleCount
-                || policy.sampleCount !== result.split?.holdoutCount) return false;
+            if (!policy?.sampleCount || policy.sampleCount !== result.split?.holdoutCount) return false;
             const candidate = result.currentForms?.[source];
             // The displayed improved rows must still be the exact offer from this result.
-            // getFormSet intentionally falls back to baseline for display, never for manual PIN.
+            // getFormSet intentionally falls back to baseline for display, never for improved PIN.
             return Array.isArray(candidate) && candidate.length === 14
                 && candidate.every(row => Number.isInteger(row?.strong)
                     && Array.isArray(row.numbers) && row.numbers.every(Number.isInteger))

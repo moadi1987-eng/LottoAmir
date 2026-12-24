@@ -149,31 +149,35 @@ async function readPinnedOpenDrawCardState(card) {
   };
 }
 
-async function verifyManualPins(browser, baseUrl) {
-  const { page, context } = await openAnalyzer(browser, baseUrl);
+async function runPinBacktest(page, latestNumbers) {
   const draws = buildLearningDraws(502).reverse();
-  draws[0].numbers = [5, 6, 7, 8, 9, 10]; // Lower holdout score on both improved forms.
+  draws[0].numbers = latestNumbers;
   const rows = toLearningMatrix(draws);
-  await page.evaluate(async ({ rows, slots }) => {
-    savePinnedForms(slots);
+  await page.evaluate(async rows => {
     await runAnalysisWithRows(rows, null, { automatic: true });
     startBacktest();
-  }, {
-    rows,
-    slots: {
-      version: 2,
-      main: { baseline: makePin('main', 'baseline', 1), improved: null },
-      form2: { baseline: makePin('form2', 'baseline', 15), improved: makePin('form2', 'improved', 22) },
-    },
-  });
+  }, rows);
   await page.waitForFunction(() => currentBacktestResult && !currentBacktestRunId);
   const { policies, currentForms } = await page.evaluate(() => currentBacktestResult);
+  const ticketRows = source => currentForms[source].map(({ comboNum, strategy, numbers, strong }) =>
+    ({ comboNum, strategy, numbers, strong }));
+  return { rows, policies, ticketRows };
+}
+
+async function verifyManualPins(browser, baseUrl) {
+  const { page, context } = await openAnalyzer(browser, baseUrl);
+  await page.evaluate(slots => savePinnedForms(slots), {
+    version: 2,
+    main: { baseline: makePin('main', 'baseline', 1), improved: null },
+    form2: { baseline: makePin('form2', 'baseline', 15), improved: makePin('form2', 'improved', 22) },
+  });
+  const { rows, policies, ticketRows } = await runPinBacktest(page, [5, 6, 7, 8, 9, 10]);
   const main = page.locator('#pinMainImprovedBtn');
   const second = page.locator('#pinForm2ImprovedBtn');
   const replace = page.locator('#pinnedForm2Status [data-pin-mode="improved"] [data-pin-action="replace"]');
   for (const [source, button] of [['main', main], ['form2', second]]) {
     assert.ok(policies[source].reasons.includes('score-regression'));
-    assert.equal(currentForms[source].length, 14);
+    assert.equal(ticketRows(source).length, 14);
     assert.equal(await page.evaluate(key => canPinForm(key, 'improved'), source), false);
     assert.ok(await button.isEnabled(), 'A current non-validated candidate must allow manual PIN');
     assert.equal(await page.evaluate(key => canPinManually(key), source), true);
@@ -182,8 +186,6 @@ async function verifyManualPins(browser, baseUrl) {
   assert.ok(await replace.isEnabled());
 
   const rawPins = () => page.evaluate(() => localStorage.getItem('lottoPinnedFormsV2'));
-  const ticketRows = source => currentForms[source].map(({ comboNum, strategy, numbers, strong }) =>
-    ({ comboNum, strategy, numbers, strong }));
   const prompts = [];
   let answers = [];
   page.removeAllListeners('dialog');
@@ -234,17 +236,33 @@ async function verifyManualPins(browser, baseUrl) {
   assert.match(await page.locator('#pinnedForm2Status [data-pin-mode="improved"]').textContent(), /ידני/);
   await page.evaluate(rows => runAnalysisWithRows(rows, null, { automatic: true }), rows);
   assert.ok(await second.isEnabled(), 'Restored compatible cache must allow manual PIN');
-  await page.locator('#rowSelection').fill('1-500');
+  prompts.length = 0;
+  await verifyRejectedPins(page);
+  await page.evaluate(() => resetAnalysisRequest('staged'));
   assert.ok(await second.isDisabled());
   assert.ok(await replace.isDisabled());
+  assert.equal(await page.evaluate(() => pinForm('form2', 'improved')), false);
+  assert.deepStrictEqual(prompts, []);
+  assert.deepStrictEqual(JSON.parse(await rawPins()), saved);
+  await context.close();
+}
+
+async function verifyRejectedPins(page) {
+  const second = page.locator('#pinForm2ImprovedBtn');
+  const replace = page.locator('#pinnedForm2Status [data-pin-mode="improved"] [data-pin-action="replace"]');
+  const before = await page.evaluate(() => localStorage.getItem('lottoPinnedFormsV2'));
+  await page.locator('#rowSelection').fill('1-500');
+  assert.ok(await second.isDisabled(), 'A changed range must block improved PIN');
+  assert.ok(await replace.isDisabled(), 'A changed range must block improved Replace');
+  assert.equal(await page.evaluate(() => pinForm('form2', 'improved')), false);
   await page.locator('#rowSelection').fill('');
   assert.ok(await replace.isEnabled());
 
-  prompts.length = 0;
   const blocked = await page.evaluate(() => {
     const candidate = optimizedForms.form2;
     const result = currentBacktestResult;
-    const check = () => !canPinManually('form2') && !pinForm('form2', 'improved');
+    const check = () => !canPinManually('form2') && !canPinForm('form2', 'improved')
+      && !pinForm('form2', 'improved');
     const cases = {};
     optimizedForms.form2 = null;
     cases.missing = check();
@@ -274,16 +292,10 @@ async function verifyManualPins(browser, baseUrl) {
     startBacktest();
     cases.busy = check() && document.getElementById('pinForm2ImprovedBtn').disabled;
     cancelBacktest('user');
-    resetAnalysisRequest('staged');
-    cases.newSource = check();
     return cases;
   });
   for (const [name, rejected] of Object.entries(blocked)) assert.ok(rejected, name);
-  assert.ok(await second.isDisabled());
-  assert.ok(await replace.isDisabled());
-  assert.deepStrictEqual(prompts, []);
-  assert.deepStrictEqual(JSON.parse(await rawPins()), saved);
-  await context.close();
+  assert.equal(await page.evaluate(() => localStorage.getItem('lottoPinnedFormsV2')), before);
 }
 
 async function verifyResponsiveGroups(browser, baseUrl, viewport, screenshotName) {
@@ -978,53 +990,44 @@ async function verifyResponsiveGroups(browser, baseUrl, viewport, screenshotName
     assert.ok(await cleanSession.page.locator('#pinMainBaselineBtn').isDisabled());
     assert.ok(await cleanSession.page.locator('#pinMainImprovedBtn').isDisabled());
 
-    const fixtures = {
-      baseline: {
-        main: makeCombinations(2, 'main-base'),
-        form2: makeCombinations(8, 'form2-base'),
-      },
-      improved: {
-        main: makeCombinations(14, 'main-improved'),
-        form2: makeCombinations(20, 'form2-improved'),
-      },
-    };
+    const { policies, ticketRows } = await runPinBacktest(cleanSession.page, [9, 10, 11, 12, 13, 14]);
+    assert.strictEqual(policies.main.validated, true);
+    assert.strictEqual(policies.form2.validated, true);
+    const confirmations = [];
+    cleanSession.page.on('dialog', dialog => {
+      if (dialog.type() === 'confirm') confirmations.push(dialog.message());
+    });
     const result = await cleanSession.page.evaluate(forms => {
-      currentData = [{
-        drawNumber: 4000,
-        date: '14/07/2026',
-        numbers: [1, 2, 3, 4, 5, 6],
-        strong: 1,
-      }];
-      lastAnalysis = {};
-      baselineForms = forms.baseline;
-      optimizedForms = forms.improved;
-      currentBacktestResult = {
-        policies: { main: { validated: false }, form2: { validated: true } },
-      };
-      const unvalidatedImproved = canPinForm('main', 'improved');
-      currentBacktestResult.policies.main.validated = true;
-      activeFormModes = { main: 'improved', form2: 'improved' };
-
+      baselineForms = forms;
       const eligibility = {
         baseline: canPinForm('main', 'baseline'),
         improved: canPinForm('main', 'improved'),
-        unvalidatedImproved,
+        manual: canPinManually('main'),
       };
       pinForm('main', 'baseline');
       pinForm('main', 'improved');
       pinForm('form2', 'baseline');
       pinForm('form2', 'improved');
       return { eligibility, state: pinnedForms };
-    }, fixtures);
+    }, {
+      main: makeCombinations(2, 'main-base'),
+      form2: makeCombinations(8, 'form2-base'),
+    });
     assert.deepStrictEqual(result.eligibility, {
       baseline: true,
       improved: true,
-      unvalidatedImproved: false,
+      manual: false,
     });
     assert.strictEqual(result.state.main.baseline.combinations[0].strategy, 'main-base 1');
-    assert.strictEqual(result.state.main.improved.combinations[0].strategy, 'main-improved 1');
+    assert.deepStrictEqual(result.state.main.improved.combinations, ticketRows('main'));
     assert.strictEqual(result.state.form2.baseline.combinations[0].strategy, 'form2-base 1');
-    assert.strictEqual(result.state.form2.improved.combinations[0].strategy, 'form2-improved 1');
+    assert.deepStrictEqual(result.state.form2.improved.combinations, ticketRows('form2'));
+    assert.strictEqual(result.state.form2.improved.manual, undefined);
+    await verifyRejectedPins(cleanSession.page);
+    assert.deepStrictEqual(confirmations, []);
+    await cleanSession.page.locator('#pinnedForm2Status [data-pin-mode="improved"] [data-pin-action="replace"]').click();
+    assert.equal(confirmations.length, 1);
+    assert.match(confirmations[0], /להחליף/);
     assert.ok(!(await cleanSession.page.locator('#pinMainBaselineBtn').isDisabled()));
     assert.ok(!(await cleanSession.page.locator('#pinMainImprovedBtn').isDisabled()));
 
