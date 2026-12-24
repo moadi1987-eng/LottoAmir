@@ -29,6 +29,45 @@ const rawPinsBefore = JSON.stringify({ version: 2,
     improved: pin('form2', 'improved', { drawNumber: 2500, date: '2019-03-01' }, 1) },
 });
 
+async function verifyPrizeCompleteness(page, analyzer) {
+  const neighbor = pin('form2', 'baseline', draws[1], 1);
+  neighbor.combinations[0].strong = 1; // Three matches without strong; the main ticket needs 3+strong.
+  const plain = { 3: { winnerCount: 2, prizeIls: 15 } };
+  const amounts = async locator => (await locator.allTextContents()).slice(0, 3);
+  const pins = analyzer.locator('#pinnedFutureCard');
+  const results = [];
+  for (const [drawDate, regular] of [
+    ['04/05/2025', { ...plain, ...prizes.draws[3120].regular }],
+    ['03/05/2025', plain],
+  ]) {
+    await analyzer.evaluate(({ neighbor, drawDate, regular }) => {
+      pinnedForms.form2.baseline = neighbor;
+      Object.assign(lottoPrizeDocument.draws[3120], { drawDate, regular });
+      renderPinnedFutureComparisons();
+    }, { neighbor, drawDate, regular });
+    const home = await amounts(page.locator('#homePins [data-amount]:visible'));
+    await page.locator('[data-target="pinnedFutureCard"]').click();
+    for (const toggle of await pins.locator('.pinned-future-source .lotto-panel-toggle').all()) await toggle.click();
+    const cards = await amounts(pins.locator('.pinned-future-source .lotto-panel-summary bdi:visible'));
+    await pins.locator(':scope > .lotto-panel-heading .lotto-panel-toggle').click();
+    const parent = await amounts(pins.locator('#pinnedFoldedPrizes bdi:visible'));
+    results.push({ home, cards, parent });
+    await pins.locator('[data-panel-action="expand"]').click();
+    await page.locator('#navHomeBtn').click();
+  }
+  const wrongDate = ['לא זמין', 'לא זמין', 'לא זמין'];
+  const missingTier = ['לא זמין', '₪0', '₪15'];
+  assert.deepEqual(results, [
+    { home: wrongDate, cards: wrongDate, parent: wrongDate },
+    { home: missingTier, cards: missingTier, parent: missingTier },
+  ]);
+  await analyzer.evaluate(source => {
+    loadPinnedForms();
+    lottoPrizeDocument = normalizeLottoPrizeDocument(source);
+    renderPinnedFutureComparisons();
+  }, prizes);
+}
+
 // Build a real, report-validated view without committing an experiment into the user's store.
 async function showLearner(analyzer, scenario) {
   await analyzer.evaluate(async ({ scenario, draw, following, lines }) => {
@@ -110,6 +149,8 @@ async function main() {
     assert.match(await slot('form2-improved').innerText(), /עוגן/);
     assert.doesNotMatch(await slot('form2-improved').innerText(), /₪|%/);
     console.log('PASS canonical latest, independent post-anchor rates, positive/zero, pending, unknown anchor');
+    await verifyPrizeCompleteness(page, analyzer);
+    console.log('PASS Home and both folded PIN levels agree on dates, missing tiers and independent payouts');
 
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });

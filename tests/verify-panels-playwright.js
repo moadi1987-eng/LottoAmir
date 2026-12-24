@@ -71,6 +71,16 @@ async function verifyPins(page, release) {
   assert.equal(await openDraws(second).getAttribute('data-pin-draw-label'), '#3100');
   assert.equal(await openDraws(pins).count(), 3, 'Open all leaves each history selection alone');
   assert.match(await second.locator('[data-pin-winnings="value"]').innerText(), /₪28/);
+  const link = openDraws(second).locator('[data-pin-prize-source]');
+  await link.focus();
+  await page.evaluate(() => renderPinnedFutureComparisons());
+  assert.ok(await link.evaluate(el => el === document.activeElement), 'Same-draw redraw must preserve prize link focus');
+  await page.evaluate(() => {
+    delete lottoPrizeDocument.draws[3100];
+    renderPinnedFutureComparisons();
+  });
+  assert.ok(await openDraws(second).locator('summary').evaluate(el => el === document.activeElement),
+    'A missing prize link falls back to the draw summary');
   await page.evaluate(() => {
     pinnedForms.main.baseline.pinnedAt = '2020-10-24T13:00:00Z';
     renderPinnedFutureComparisons();
@@ -158,6 +168,16 @@ async function verifyEditor(page, baseUrl) {
   assert.equal(await page.locator('#formX').isVisible(), true, 'Calibration disclosure remains open across reloads');
   assert.equal(await page.locator('[onclick="printFilledForm()"]').isVisible(), true);
   assert.deepEqual(await pageBase.boundingBox(), geometry);
+  const selector = page.locator('#tableSelectors .tbl-btn').nth(2);
+  const picker = page.locator('#pickerOverlay');
+  await selector.press('Enter');
+  assert.ok(await picker.isVisible());
+  assert.ok(await picker.evaluate(el => el.contains(document.activeElement)), 'Keyboard activation must focus the picker');
+  await page.keyboard.press('Tab');
+  assert.ok(await picker.evaluate(el => el.contains(document.activeElement)), 'Tab should advance within the picker');
+  await picker.getByRole('button', { name: 'ביטול' }).press('Enter');
+  assert.ok(await picker.isHidden());
+  assert.ok(await selector.evaluate(el => el === document.activeElement), 'Closing returns focus to the invoking table');
 }
 
 async function run() {

@@ -2674,6 +2674,15 @@
             }
         }
 
+        function hasCompletePinnedPrize(score, draw) {
+            const prize = lottoPrizeDocument?.draws[draw.drawNumber];
+            if (!score || !prize) return false;
+            try {
+                if (LottoLearningCore.parseLearningDate(prize.drawDate) !== LottoLearningCore.parseLearningDate(draw.date)) return false;
+            } catch (_) { return false; }
+            return score.results.every(row => row.regularMatches < 3 || prize.regular[getPinnedPrizeTierKey(row)]);
+        }
+
         function dashboardPin(pin, latest) {
             const slot = { key: pin.source + '-' + pin.mode, manual: !!pin.manual,
                 name: PINNED_FORM_SOURCES[pin.source].label, mode: PINNED_FORM_MODES[pin.mode].label };
@@ -2697,10 +2706,7 @@
                 if (score.best?.regularMatches >= 3) successes++;
                 if (Number(draw.drawNumber) === latest.drawNumber) lastScore = score;
             }
-            const prize = lottoPrizeDocument?.draws[latest.drawNumber];
-            const complete = lastScore && prize && LottoLearningCore.parseLearningDate(prize.drawDate) === latest.date
-                && lastScore.results.every(row => row.regularMatches < 3 || prize.regular[getPinnedPrizeTierKey(row)]);
-            const winnings = complete ? calculatePinnedDrawWinnings(lastScore, latest) : null;
+            const winnings = hasCompletePinnedPrize(lastScore, latest) ? calculatePinnedDrawWinnings(lastScore, latest) : null;
             return { ...slot, count: draws.length, successes, amount: winnings?.totalPrizeIls,
                 status: winnings?.status || (lottoPrizeLoadState === 'loading' ? 'loading' : 'unavailable') };
         }
@@ -2802,8 +2808,12 @@
                 if (focusKey === key) {
                     const draw = draws.find(item => item.dataset.pinChoice === focusDraw);
                     const sort = focused.dataset.pinSortKey;
-                    const control = draw?.querySelector(sort ? 'button[data-pin-sort-key="' + sort + '"]' : 'summary');
-                    (control || button).focus({ preventScroll: true });
+                    let control;
+                    if (draw?.open) {
+                        if (sort) control = draw.querySelector('button[data-pin-sort-key="' + sort + '"]');
+                        else if (focused.matches('[data-pin-prize-source]')) control = draw.querySelector('[data-pin-prize-source]');
+                    }
+                    (control || draw?.querySelector('summary') || button).focus({ preventScroll: true });
                 }
             }
         }
@@ -2997,7 +3007,8 @@
             const scoredRows = futureRows.map(function(item) {
                 const score = scorePinnedFormAgainstDraw(pin, item.draw);
                 const scoredItem = Object.assign({}, item, { score: score });
-                scoredItem.winnings = calculatePinnedDrawWinnings(score, item.draw);
+                scoredItem.winnings = hasCompletePinnedPrize(score, item.draw)
+                    ? calculatePinnedDrawWinnings(score, item.draw) : createPinnedWinningsUnavailable(score);
                 scoredItem.metrics = createPinnedDrawMetrics(pin, scoredItem);
                 return scoredItem;
             });

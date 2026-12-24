@@ -1120,10 +1120,12 @@
             updatePickerDisplay();
             updateNumbersAvailability();
             document.getElementById('pickerOverlay').classList.add('active');
+            document.querySelector('#numbersGrid .num-btn:not(.disabled)').focus();
         }
 
         function closePicker() {
             document.getElementById('pickerOverlay').classList.remove('active');
+            document.querySelector(`#tableSelectors [data-idx="${state.editingTable}"]`)?.focus();
             state.editingTable = -1;
         }
 
